@@ -562,8 +562,8 @@ int pem_read(void **dest, unsigned long *len, struct pem_headers *hdr, struct ge
 
 /* tomcrypt_pk.h */
 
-int rand_bn_bits(void *N, int bits, prng_state *prng, int wprng);
-int rand_bn_upto(void *N, void *limit, prng_state *prng, int wprng);
+int rand_bn_bits(void *N, int bits, prng_state *prng);
+int rand_bn_upto(void *N, void *limit, prng_state *prng);
 
 int pk_get_oid(enum ltc_oid_id id, const char **st);
 int pk_get_pka_id(enum ltc_oid_id id, enum ltc_pka_id *pka);
@@ -624,8 +624,6 @@ int rsa_args_to_op_params(const unsigned char *lparam, unsigned long lparamlen,
                           ltc_rsa_op_parameters *params);
 int rsa_key_valid_op(ltc_rsa_op op, ltc_rsa_op_checked *params);
 int rsa_params_equal(const ltc_rsa_parameters *a, const ltc_rsa_parameters *b);
-int rsa_make_key_bn_e(prng_state *prng, int wprng, int size, void *e,
-                      rsa_key *key); /* used by op-tee */
 int rsa_import_pkcs1(const unsigned char *in, unsigned long inlen, rsa_key *key);
 int rsa_import_pkcs8_asn1(ltc_asn1_list *alg_id, ltc_asn1_list *priv_key, rsa_key *key);
 int rsa_import_spki(const unsigned char *in, unsigned long inlen, rsa_key *key);
@@ -807,7 +805,7 @@ int tweetnacl_crypto_sign_open(
   const unsigned char *sm,unsigned long long smlen,
   const unsigned char *ctx, unsigned long long cs,
   const unsigned char *pk);
-int tweetnacl_crypto_sign_keypair(prng_state *prng, int wprng, unsigned char *pk,unsigned char *sk);
+int tweetnacl_crypto_sign_keypair(prng_state *prng, unsigned char *pk,unsigned char *sk);
 int tweetnacl_crypto_sk_to_pk(unsigned char *pk, const unsigned char *sk);
 int tweetnacl_crypto_scalarmult(unsigned char *q, const unsigned char *n, const unsigned char *p);
 int tweetnacl_crypto_scalarmult_base(unsigned char *q,const unsigned char *n);

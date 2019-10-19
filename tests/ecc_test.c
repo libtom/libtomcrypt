@@ -230,7 +230,7 @@ static int s_ecc_issue630(void)
 
    ecc_sizes(&low, &high);
 
-   DO(ecc_make_key (&yarrow_prng, find_prng ("yarrow"), high, &key));
+   DO(ecc_make_key (&yarrow_prng, high, &key));
    if (yarrow_read(protected_buffer, sizeof(protected_buffer), &yarrow_prng) != sizeof(protected_buffer)) {
       return CRYPT_ERROR_READPRNG;
    }
@@ -882,8 +882,8 @@ static int s_ecc_old_api(void)
 
    for (s = 0; s < LTC_ARRAY_SIZE(sizes); s++) {
       /* make up two keys */
-      DO(ecc_make_key (&yarrow_prng, find_prng ("yarrow"), sizes[s], &usera));
-      DO(ecc_make_key (&yarrow_prng, find_prng ("yarrow"), sizes[s], &userb));
+      DO(ecc_make_key (&yarrow_prng, sizes[s], &usera));
+      DO(ecc_make_key (&yarrow_prng, sizes[s], &userb));
       if (ecc_get_size(&usera) != (int)sizes[s]) return CRYPT_FAIL_TESTVECTOR;
       if (ecc_get_size(&userb) != (int)sizes[s]) return CRYPT_FAIL_TESTVECTOR;
 
@@ -941,7 +941,7 @@ static int s_ecc_old_api(void)
       ecc_free (&userb);
 
       /* test encrypt_key */
-      DO(ecc_make_key (&yarrow_prng, find_prng ("yarrow"), sizes[s], &usera));
+      DO(ecc_make_key (&yarrow_prng, sizes[s], &usera));
 
       /* export key */
       x = sizeof(buf[0]);
@@ -955,7 +955,7 @@ static int s_ecc_old_api(void)
          buf[0][ch] = ch;
       }
       y = sizeof (buf[1]);
-      DO(ecc_encrypt_key (buf[0], 32, buf[1], &y, &yarrow_prng, find_prng ("yarrow"), find_hash ("sha256"), &pubKey));
+      DO(ecc_encrypt_key (buf[0], 32, buf[1], &y, &yarrow_prng, find_hash ("sha256"), &pubKey));
       zeromem (buf[0], sizeof (buf[0]));
       x = sizeof (buf[0]);
       DO(ecc_decrypt_key (buf[1], y, buf[0], &x, &privKey));
@@ -1053,7 +1053,7 @@ static int s_ecc_new_api(void)
    for (i = 0; i < (int)LTC_ARRAY_SIZE(curvenames); i++) {
       DO(ecc_find_curve(curvenames[i], &dp));
       /* make new key */
-      DO(ecc_make_key_ex(&yarrow_prng, find_prng ("yarrow"), &key, dp));
+      DO(ecc_make_key_ex(&yarrow_prng, &key, dp));
       len = sizeof(buf);
       DO(ecc_export(buf, &len, PK_PRIVATE, &key));
       DO(ecc_import_ex(buf, len, &privkey, dp));
@@ -1070,7 +1070,7 @@ static int s_ecc_new_api(void)
 
       /* generate new key */
       DO(ecc_set_curve(dp, &key));
-      DO(ecc_generate_key(&yarrow_prng, find_prng ("yarrow"), &key));
+      DO(ecc_generate_key(&yarrow_prng, &key));
       len = sizeof(buf);
       DO(ecc_get_key(buf, &len, PK_PRIVATE, &key));
       ecc_free(&key);
@@ -1137,7 +1137,7 @@ static int s_ecc_new_api(void)
 
       /* test encryption */
       len = sizeof(buf);
-      DO(ecc_encrypt_key(data16, 16, buf, &len, &yarrow_prng, find_prng("yarrow"), find_hash("sha256"), &pubkey));
+      DO(ecc_encrypt_key(data16, 16, buf, &len, &yarrow_prng, find_hash("sha256"), &pubkey));
       zeromem(data16, 16);
       len16 = 16;
       DO(ecc_decrypt_key(buf, len, data16, &len16, &privkey));
@@ -2521,7 +2521,7 @@ static int s_ecc_test_recovery(void)
 
       /* generate new key */
       DO(ecc_set_curve(dp, &key));
-      DO(ecc_generate_key(&yarrow_prng, find_prng ("yarrow"), &key));
+      DO(ecc_generate_key(&yarrow_prng, &key));
 
       /* export private key */
       len = sizeof(buf);

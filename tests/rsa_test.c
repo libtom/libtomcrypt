@@ -343,13 +343,13 @@ static int s_rsa_cryptx_issue_69(void)
    return CRYPT_OK;
 }
 
-static int s_rsa_issue_301(int prng_idx)
+static int s_rsa_issue_301(void)
 {
    rsa_key       key, key_in;
    unsigned char buf[4096];
    unsigned long len;
 
-   DO(rsa_make_key(&yarrow_prng, prng_idx, sizeof(buf)/8, 65537, &key));
+   DO(rsa_make_key(&yarrow_prng, sizeof(buf)/8, 65537, &key));
 
    len = sizeof(buf);
    DO(rsa_export(buf, &len, PK_PRIVATE, &key));
@@ -407,7 +407,7 @@ static int s_rsa_pkcs8_public_key(void)
    return CRYPT_OK;
 }
 
-static int s_rsa_public_ubin_e(int prng_idx)
+static int s_rsa_public_ubin_e(void)
 {
    rsa_key       key;
    unsigned char e[32] = {0};
@@ -415,7 +415,7 @@ static int s_rsa_public_ubin_e(int prng_idx)
 
    /* Check public exponent too small */
    e[elen - 1] = 1;
-   SHOULD_FAIL_WITH(rsa_make_key_ubin_e(&yarrow_prng, prng_idx, 128, e, elen, &key),
+   SHOULD_FAIL_WITH(rsa_make_key_ubin_e(&yarrow_prng, 128, e, elen, &key),
                     CRYPT_INVALID_ARG);
 
    /*
@@ -434,19 +434,19 @@ static int s_rsa_public_ubin_e(int prng_idx)
    /* Check public exponent overflow */
    /* Set high bit of MSB set to get 256 bits, to get e overflow */
    e[0] |= 0x80;
-   SHOULD_FAIL_WITH(rsa_make_key_ubin_e(&yarrow_prng, prng_idx, 128, e, elen, &key),
+   SHOULD_FAIL_WITH(rsa_make_key_ubin_e(&yarrow_prng, 128, e, elen, &key),
                     CRYPT_INVALID_ARG);
 
 
   /* Check public exponent not odd but e value < 256 bits */
    e[elen - 1] &= ~0x1;
    e[0] &= ~0x80;
-   SHOULD_FAIL_WITH(rsa_make_key_ubin_e(&yarrow_prng, prng_idx, 128, e, elen, &key),
+   SHOULD_FAIL_WITH(rsa_make_key_ubin_e(&yarrow_prng, 128, e, elen, &key),
                     CRYPT_INVALID_ARG);
 
    /* Ensure that public exponent is odd value and e value < 256 bits */
    e[elen - 1] |= 0x1;
-   DO(rsa_make_key_ubin_e(&yarrow_prng, prng_idx, 128, e, elen, &key));
+   DO(rsa_make_key_ubin_e(&yarrow_prng, 128, e, elen, &key));
    rsa_free(&key);
 
    return CRYPT_OK;
@@ -598,7 +598,7 @@ int rsa_test(void)
 {
    unsigned char in[1024], out[1024], tmp[3072];
    rsa_key       key, privKey, pubKey;
-   int           prng_idx, stat, stat2, i, mgf_hash;
+   int           stat, stat2, i, mgf_hash;
    unsigned long rsa_msgsize, len, len2, len3, cnt, cnt2, max_msgsize, label_hash;
    static unsigned char lparam[] = { 0x01, 0x02, 0x03, 0x04 };
    void* dP;
@@ -615,10 +615,8 @@ int rsa_test(void)
 
    rsa_params.params.hash_idx = find_hash("sha1");
    rsa_params.params.mgf1_hash_idx = rsa_params.params.hash_idx;
-   rsa_params.wprng = find_prng("yarrow");
    mgf_hash = rsa_params.params.hash_idx;
    if (mgf_hash == -1 || rsa_params.wprng == -1) {
-      fprintf(stderr, "rsa_test requires LTC_SHA1 and yarrow");
       return 1;
    }
    rsa_params.prng = &yarrow_prng;
@@ -635,15 +633,15 @@ int rsa_test(void)
    DO(s_rsa_pss_test());
    DO(s_rsa_macros_test());
    DO(s_rsa_cryptx_issue_69());
-   DO(s_rsa_issue_301(prng_idx));
+   DO(s_rsa_issue_301());
    DO(s_rsa_issue_803());
    DO(s_rsa_pkcs8_public_key());
-   DO(s_rsa_public_ubin_e(prng_idx));
+   DO(s_rsa_public_ubin_e());
    DO(s_rsa_oaep_small_ciphertext_test(prng_idx));
 
    /* make 10 random key */
    for (cnt = 0; cnt < 10; cnt++) {
-      DO(rsa_make_key(&yarrow_prng, prng_idx, 1024/8, 65537, &key));
+      DO(rsa_make_key(&yarrow_prng, 1024/8, 65537, &key));
       if (ltc_mp_count_bits(key.N) != 1024) {
          fprintf(stderr, "rsa_1024 key modulus has %d bits\n", ltc_mp_count_bits(key.N));
 

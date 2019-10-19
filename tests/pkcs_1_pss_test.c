@@ -122,7 +122,7 @@ static int s_pss_shake_wycheproof_test(void)
 
 int pkcs_1_pss_test(void)
 {
-  struct ltc_prng_descriptor* no_prng_desc = no_prng_desc_get();
+  prng_state* no_prng_state = no_prng_desc_get();
   ltc_rsa_op_parameters rsa_params = {
                                       .wprng = register_prng(no_prng_desc),
                                       .prng = (void*)no_prng_desc,
@@ -159,7 +159,7 @@ int pkcs_1_pss_test(void)
         unsigned char buf[20], obuf[256];
         unsigned long buflen = sizeof(buf), obuflen = sizeof(obuf);
         int stat;
-        prng_descriptor[rsa_params.wprng].add_entropy(s->o2, s->o2_l, rsa_params.prng);
+        no_prng_state->desc.add_entropy(s->o2, s->o2_l, no_prng_state);
         DOX(hash_memory(hash_idx, s->o1, s->o1_l, buf, &buflen), s->name);
         rsa_params.params.saltlen = s->o2_l;
         DOX(rsa_sign_hash_v2(buf, buflen, obuf, &obuflen, &rsa_params, key), s->name);
@@ -174,8 +174,7 @@ int pkcs_1_pss_test(void)
 #ifdef LTC_SHA3
   DO(s_pss_shake_wycheproof_test());
 #endif
-  unregister_prng(no_prng_desc);
-  no_prng_desc_free(no_prng_desc);
+  no_prng_desc_free(no_prng_state);
 
   return 0;
 }

@@ -36,8 +36,6 @@ int ltc_pkcs_1_pss_encode_mgf1(const unsigned char *msghash,       unsigned long
    LTC_ARGCHK(outlen  != NULL);
 
    if ((err = rsa_key_valid_op(LTC_PKCS1_SIGN, &op_checked)) != CRYPT_OK) {
-      return err;
-   }
 
    hLen        = hash_descriptor[op_checked.hash_alg].hashsize;
    saltlen     = params->params.saltlen;
@@ -72,7 +70,8 @@ int ltc_pkcs_1_pss_encode_mgf1(const unsigned char *msghash,       unsigned long
 
    /* generate random salt */
    if (saltlen > 0) {
-      if (prng_descriptor[params->wprng].read(salt, saltlen, params->prng) != saltlen) {
+      LTC_ARGCHK(prng != NULL);
+      if (prng->desc.read(salt, saltlen, prng) != saltlen) {
          err = CRYPT_ERROR_READPRNG;
          goto LBL_ERR;
       }

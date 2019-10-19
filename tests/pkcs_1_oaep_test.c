@@ -10,7 +10,7 @@
 
 int pkcs_1_oaep_test(void)
 {
-  struct ltc_prng_descriptor* no_prng_desc = no_prng_desc_get();
+  prng_state* no_prng_desc = no_prng_desc_get();
   ltc_rsa_op_parameters rsa_params = {
                                       .wprng = register_prng(no_prng_desc),
                                       .prng = (void*)no_prng_desc,
@@ -45,7 +45,7 @@ int pkcs_1_oaep_test(void)
         unsigned char buf[256], obuf[256];
         unsigned long buflen = sizeof(buf), obuflen = sizeof(obuf);
         int stat;
-        prng_descriptor[rsa_params.wprng].add_entropy(s->o2, s->o2_l, rsa_params.prng);
+        no_prng_desc->desc.add_entropy(s->o2, s->o2_l, no_prng_desc);
         DOX(rsa_encrypt_key_v2(s->o1, s->o1_l, obuf, &obuflen, &rsa_params, key), s->name);
         COMPARE_TESTVECTOR(obuf, obuflen, s->o3, s->o3_l,s->name, j);
         DOX(rsa_decrypt_key_v2(obuf, obuflen, buf, &buflen, &rsa_params, &stat, key), s->name);
@@ -55,7 +55,6 @@ int pkcs_1_oaep_test(void)
     ltc_mp_deinit_multi(key->d,  key->e, key->N, key->dQ, key->dP, key->qP, key->p, key->q, LTC_NULL);
   } /* for */
 
-  unregister_prng(no_prng_desc);
   no_prng_desc_free(no_prng_desc);
 
   return 0;

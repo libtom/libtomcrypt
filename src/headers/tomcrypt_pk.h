@@ -60,7 +60,7 @@ enum public_key_type {
    PK_CURVEOID    = 0x4000
 };
 
-int rand_prime(void *N, long len, prng_state *prng, int wprng);
+int rand_prime(void *N, long len, prng_state *prng);
 
 /* ---- RSA ---- */
 #ifdef LTC_MRSA
@@ -100,8 +100,8 @@ typedef struct Rsa_key {
     ltc_rsa_parameters params;
 } rsa_key;
 
-int rsa_make_key(prng_state *prng, int wprng, int size, long e, rsa_key *key);
-int rsa_make_key_ubin_e(prng_state *prng, int wprng, int size,
+int rsa_make_key(prng_state *prng, int size, long e, rsa_key *key);
+int rsa_make_key_ubin_e(prng_state *prng, int size,
                         const unsigned char *e, unsigned long elen, rsa_key *key);
 int rsa_get_size(const rsa_key *key);
 
@@ -207,7 +207,7 @@ LTC_DEPRECATED(rsa_encrypt_key_v2)
 int rsa_encrypt_key_ex(const unsigned char *in,       unsigned long  inlen,
                              unsigned char *out,      unsigned long *outlen,
                        const unsigned char *lparam,   unsigned long  lparamlen,
-                             prng_state    *prng,     int            prng_idx,
+                             prng_state    *prng,
                              int            hash_idx, int            padding,
                        const rsa_key       *key);
 
@@ -222,7 +222,7 @@ LTC_DEPRECATED(rsa_sign_hash_v2)
 int rsa_sign_hash_ex(const unsigned char *in,       unsigned long  inlen,
                            unsigned char *out,      unsigned long *outlen,
                            int            padding,
-                           prng_state    *prng,               int  prng_idx,
+                           prng_state    *prng,     int            prng_idx,
                            int            hash_idx, unsigned long  saltlen,
                      const rsa_key       *key);
 
@@ -285,7 +285,7 @@ int dh_set_pg_dhparam(const unsigned char *dhparam, unsigned long dhparamlen, dh
 int dh_set_pg_groupsize(int groupsize, dh_key *key);
 
 int dh_set_key(const unsigned char *in, unsigned long inlen, int type, dh_key *key);
-int dh_generate_key(prng_state *prng, int wprng, dh_key *key);
+int dh_generate_key(prng_state *prng, dh_key *key);
 
 int dh_shared_secret(const dh_key  *private_key, const dh_key  *public_key,
                      unsigned char *out,         unsigned long *outlen);
@@ -426,13 +426,13 @@ int  ecc_get_size(const ecc_key *key);
 
 int  ecc_find_curve(const char* name_or_oid, const ltc_ecc_curve** cu);
 int  ecc_set_curve(const ltc_ecc_curve *cu, ecc_key *key);
-int  ecc_generate_key(prng_state *prng, int wprng, ecc_key *key);
+int  ecc_generate_key(prng_state *prng, ecc_key *key);
 int  ecc_set_key(const unsigned char *in, unsigned long inlen, int type, ecc_key *key);
 int  ecc_get_key(unsigned char *out, unsigned long *outlen, int type, const ecc_key *key);
 int  ecc_get_oid_str(char *out, unsigned long *outlen, const ecc_key *key);
 
-int  ecc_make_key(prng_state *prng, int wprng, int keysize, ecc_key *key);
-int  ecc_make_key_ex(prng_state *prng, int wprng, ecc_key *key, const ltc_ecc_curve *cu);
+int  ecc_make_key(prng_state *prng, int keysize, ecc_key *key);
+int  ecc_make_key_ex(prng_state *prng, ecc_key *key, const ltc_ecc_curve *cu);
 void ecc_free(ecc_key *key);
 
 #if defined(LTC_DER)
@@ -471,7 +471,7 @@ int ecc_verify_hash_v2(const unsigned char *sig,
 #if defined(LTC_DER)
 int  ecc_encrypt_key(const unsigned char *in,   unsigned long inlen,
                            unsigned char *out,  unsigned long *outlen,
-                           prng_state *prng, int wprng, int hash,
+                           prng_state *prng, int hash,
                            const ecc_key *key);
 
 int  ecc_decrypt_key(const unsigned char *in,  unsigned long  inlen,
@@ -575,7 +575,7 @@ typedef struct {
 
 
 /** Ed25519 Signature API */
-int ed25519_make_key(prng_state *prng, int wprng, curve25519_key *key);
+int ed25519_make_key(prng_state *prng, curve25519_key *key);
 
 int ed25519_export(       unsigned char *out, unsigned long *outlen,
                                     int  which,
@@ -615,7 +615,7 @@ int ed25519ph_verify(const  unsigned char *msg, unsigned long msglen,
                      const curve25519_key *public_key);
 
 /** X25519 Key-Exchange API */
-int x25519_make_key(prng_state *prng, int wprng, curve25519_key *key);
+int x25519_make_key(prng_state *prng, curve25519_key *key);
 
 int x25519_export(       unsigned char *out, unsigned long *outlen,
                                    int  which,
@@ -743,27 +743,27 @@ typedef struct {
    void *y;
 } dsa_key;
 
-int dsa_make_key(prng_state *prng, int wprng, int group_size, int modulus_size, dsa_key *key);
+int dsa_make_key(prng_state *prng, int group_size, int modulus_size, dsa_key *key);
 
 int dsa_set_pqg(const unsigned char *p,  unsigned long plen,
                 const unsigned char *q,  unsigned long qlen,
                 const unsigned char *g,  unsigned long glen,
                 dsa_key *key);
 int dsa_set_pqg_dsaparam(const unsigned char *dsaparam, unsigned long dsaparamlen, dsa_key *key);
-int dsa_generate_pqg(prng_state *prng, int wprng, int group_size, int modulus_size, dsa_key *key);
+int dsa_generate_pqg(prng_state *prng, int group_size, int modulus_size, dsa_key *key);
 
 int dsa_set_key(const unsigned char *in, unsigned long inlen, int type, dsa_key *key);
-int dsa_generate_key(prng_state *prng, int wprng, dsa_key *key);
+int dsa_generate_key(prng_state *prng, dsa_key *key);
 
 void dsa_free(dsa_key *key);
 
 int dsa_sign_hash_raw(const unsigned char *in,  unsigned long inlen,
-                                   void *r,   void *s,
-                               prng_state *prng, int wprng, const dsa_key *key);
+                                     void *r,   void *s,
+                               prng_state *prng, const dsa_key *key);
 
 int dsa_sign_hash(const unsigned char *in,  unsigned long inlen,
                         unsigned char *out, unsigned long *outlen,
-                        prng_state *prng, int wprng, const dsa_key *key);
+                        prng_state *prng, const dsa_key *key);
 
 int dsa_verify_hash_raw(         void *r,          void *s,
                     const unsigned char *hash, unsigned long hashlen,
@@ -775,7 +775,7 @@ int dsa_verify_hash(const unsigned char *sig,        unsigned long  siglen,
 
 int dsa_encrypt_key(const unsigned char *in,   unsigned long inlen,
                           unsigned char *out,  unsigned long *outlen,
-                          prng_state    *prng, int wprng, int hash,
+                          prng_state    *prng, int hash,
                     const dsa_key       *key);
 
 int dsa_decrypt_key(const unsigned char *in,  unsigned long  inlen,
