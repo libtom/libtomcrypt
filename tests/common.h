@@ -53,6 +53,13 @@ int test_process_dir(const char *path, void *ctx, dir_iter_cb iter, dir_fiter_cb
 int nop_test(void);
 #define LTC_NOP_TEST(n) int n(void) { return CRYPT_NOP; }
 
+#ifdef LTC_BASE64
+int test_pem_to_der(const void *pem, unsigned long pemlen, const char *label, unsigned char *der, unsigned long *derlen);
+#endif
+int test_x509_split(const unsigned char *der, unsigned long derlen,
+                    const unsigned char **tbs, unsigned long *tbslen,
+                    const unsigned char **sig, unsigned long *siglen);
+
 void run_cmd(int res, int line, const char *file, const char *cmd, const char *algorithm);
 
 void print_hex(const char* what, const void* v, const unsigned long l);
