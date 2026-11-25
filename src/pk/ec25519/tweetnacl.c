@@ -235,7 +235,8 @@ static LTC_INLINE int tweetnacl_crypto_hash_ctx(u8 *out,const u8 *m,u64 n,const 
   if(cs == 0)
     return hash_memory(hash_idx, m, n, out, &len);
 
-  return hash_memory_multi(hash_idx, out, &len, ctx, cs, m, n, LTC_NULL);
+  /* varargs lengths are read as unsigned long, a u64 breaks on 32-bit architectures */
+  return hash_memory_multi(hash_idx, out, &len, ctx, cs, m, (unsigned long)n, LTC_NULL);
 }
 
 static LTC_INLINE int tweetnacl_crypto_hash(u8 *out,const u8 *m,u64 n)
