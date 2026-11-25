@@ -58,7 +58,7 @@ int eax_decrypt_verify_memory(int cipher,
    }
 
    /* allocate ram */
-   buf = XMALLOC(taglen);
+   buf = XMALLOC0(taglen);
    eax = XMALLOC(sizeof(*eax));
    if (eax == NULL || buf == NULL) {
       if (eax != NULL) {
