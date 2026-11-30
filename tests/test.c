@@ -379,9 +379,9 @@ int main(int argc, char **argv)
    long delta, dur, real = 0;
 
    if (argc > 1) {
-      if (strstr(argv[1], "-h")) {
+      if (XSTRSTR(argv[1], "-h")) {
          die(EXIT_SUCCESS);
-      } else if (strstr(argv[1], "-l")) {
+      } else if (XSTRSTR(argv[1], "-l")) {
          printf("The following tests are available:\n");
          for (i = 0; i < LTC_ARRAY_SIZE(test_functions); ++i) {
             if (i % 4 == 0)
@@ -459,7 +459,7 @@ int main(int argc, char **argv)
 
    dur = epoch_usec();
    for (i = 0; i < LTC_ARRAY_SIZE(test_functions); ++i) {
-      if (single_test && strstr(test_functions[i].name, single_test) == NULL) {
+      if (single_test && XSTRSTR(test_functions[i].name, single_test) == NULL) {
         continue;
       }
       dots = fn_len - XSTRLEN(test_functions[i].name);

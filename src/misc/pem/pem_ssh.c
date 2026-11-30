@@ -64,7 +64,7 @@ static int s_ssh_find_ecc(const char *pka, const ltc_ecc_curve **curve)
    int err;
    const char* prefix = "ecdsa-sha2-";
    unsigned long prefixlen = XSTRLEN(prefix);
-   if (strstr(pka, prefix) == NULL) return CRYPT_PK_INVALID_TYPE;
+   if (XSTRSTR(pka, prefix) == NULL) return CRYPT_PK_INVALID_TYPE;
    if ((err = ecc_find_curve(pka + prefixlen, curve)) != CRYPT_OK) return err;
    return CRYPT_OK;
 }
@@ -642,7 +642,7 @@ static int s_decode_header(unsigned char *in, unsigned long *inlen, struct kdf_o
    ulong32 num_keys;
    unsigned long i;
 
-   const void *magic = strstr((const char*)in, "openssh-key-v1");
+   const void *magic = XSTRSTR((const char*)in, "openssh-key-v1");
    unsigned long slen = XSTRLEN("openssh-key-v1");
    unsigned char *start = &in[slen + 1];
    unsigned long len = *inlen - slen - 1;
