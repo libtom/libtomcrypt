@@ -143,6 +143,7 @@ static int no_prng_test(void)
 static const struct ltc_prng_descriptor no_prng_desc =
 {
     NULL, 0,
+    &no_prng_start,
     &no_prng_add_entropy,
     &no_prng_ready,
     &no_prng_read,

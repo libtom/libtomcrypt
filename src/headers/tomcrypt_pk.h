@@ -103,6 +103,7 @@ typedef struct Rsa_key {
 int rsa_make_key(prng_state *prng, int size, long e, rsa_key *key);
 int rsa_make_key_ubin_e(prng_state *prng, int size,
                         const unsigned char *e, unsigned long elen, rsa_key *key);
+int rsa_make_key_bn_e(prng_state *prng, int size, void *e, rsa_key *key);
 int rsa_get_size(const rsa_key *key);
 
 int rsa_exptmod(const unsigned char *in,   unsigned long inlen,
@@ -117,7 +118,6 @@ typedef struct ltc_rsa_op_parameters {
    int padding;
    /* The PRNG to use.
     * Only required for signing and encryption. */
-   int wprng;
    prng_state *prng;
    /* Operation-specific parameters */
    union {
@@ -153,13 +153,12 @@ int rsa_verify_hash_v2(const unsigned char   *sig,    unsigned long  siglen,
                        const rsa_key         *key);
 
 /* These use PKCS #1 v2.0 padding */
-#define ltc_rsa_encrypt_key(in, inlen, out, outlen, lp, lplen, prng_, prng_idx, hash_idx_, key) \
+#define ltc_rsa_encrypt_key(in, inlen, out, outlen, lp, lplen, prng_, hash_idx_, key) \
       rsa_encrypt_key_v2(in, inlen, out, outlen, \
                          &(ltc_rsa_op_parameters){ \
                            .u.crypt.lparam = lp, \
                            .u.crypt.lparamlen = lplen,\
                            .prng = prng_, \
-                           .wprng = prng_idx, \
                            .params.mgf1_hash_idx = hash_idx_, \
                            .params.hash_idx = hash_idx_, \
                            .padding = LTC_PKCS_1_OAEP, \
@@ -175,11 +174,10 @@ int rsa_verify_hash_v2(const unsigned char   *sig,    unsigned long  siglen,
                            .padding = LTC_PKCS_1_OAEP, \
                          }, stat, key)
 
-#define ltc_rsa_sign_hash(hash, hashlen, sig, siglen, prng_, prng_idx, hash_idx_, saltlen_, key) \
+#define ltc_rsa_sign_hash(hash, hashlen, sig, siglen, prng_, hash_idx_, saltlen_, key) \
       rsa_sign_hash_v2(hash, hashlen, sig, siglen, \
                          &(ltc_rsa_op_parameters){ \
                            .prng = prng_, \
-                           .wprng = prng_idx, \
                            .params.mgf1_hash_idx = hash_idx_, \
                            .params.hash_idx = hash_idx_, \
                            .params.saltlen = saltlen_, \
@@ -195,19 +193,33 @@ int rsa_verify_hash_v2(const unsigned char   *sig,    unsigned long  siglen,
                            .padding = LTC_PKCS_1_PSS, \
                          }, stat, key)
 
-/* If you used those in v1, they're still working */
-#define rsa_encrypt_key ltc_rsa_encrypt_key
-#define rsa_decrypt_key ltc_rsa_decrypt_key
-#define rsa_sign_hash   ltc_rsa_sign_hash
-#define rsa_verify_hash ltc_rsa_verify_hash
-
 #ifndef LTC_NO_DEPRECATED_APIS
+/* If you used those in v1, they're still working but will be removed soon. */
+#define rsa_encrypt_key(in, inlen, out, outlen, lp, lplen, prng_, prng_idx, hash_idx_, key) ({ \
+      LTC_DEPRECATED_PRAGMA("rsa_encrypt_key() is deprecated please use rsa_encrypt_key_v2()") \
+      int LTC_TMPVAR(err) = ltc_rsa_encrypt_key(in, inlen, out, outlen, lp, lplen, prng_, hash_idx_, key); \
+      LTC_UNUSED_PARAM(prng_idx); \
+      LTC_TMPVAR(err); \
+      })
+#define rsa_decrypt_key(in, inlen, out, outlen, lp, lplen, hash_idx_, stat, key) \
+      (LTC_DEPRECATED_PRAGMA("rsa_decrypt_key() is deprecated please use rsa_decrypt_key_v2()") \
+      (ltc_rsa_decrypt_key(in, inlen, out, outlen, lp, lplen, hash_idx_, stat, key)))
+#define rsa_sign_hash(hash, hashlen, sig, siglen, prng_, prng_idx, hash_idx_, saltlen_, key) ({ \
+      LTC_DEPRECATED_PRAGMA("rsa_sign_hash() is deprecated please use rsa_sign_hash_v2()") \
+      int LTC_TMPVAR(err) = ltc_rsa_sign_hash(hash, hashlen, sig, siglen, prng_, hash_idx_, saltlen_, key); \
+      LTC_UNUSED_PARAM(prng_idx); \
+      LTC_TMPVAR(err); \
+      })
+#define rsa_verify_hash(sig, siglen, hash, hashlen, hash_idx_, saltlen_, stat, key) \
+      (LTC_DEPRECATED_PRAGMA("rsa_verify_hash() is deprecated please use rsa_verify_hash_v2()") \
+      (ltc_rsa_verify_hash(sig, siglen, hash, hashlen, hash_idx_, saltlen_, stat, key)))
+
 /* These can be switched between PKCS #1 v2.x and PKCS #1 v1.5 paddings */
 LTC_DEPRECATED(rsa_encrypt_key_v2)
 int rsa_encrypt_key_ex(const unsigned char *in,       unsigned long  inlen,
                              unsigned char *out,      unsigned long *outlen,
                        const unsigned char *lparam,   unsigned long  lparamlen,
-                             prng_state    *prng,
+                             prng_state    *prng,     int            prng_idx,
                              int            hash_idx, int            padding,
                        const rsa_key       *key);
 
@@ -335,7 +347,7 @@ typedef struct {
 /* max private key size */
 #define ECC_MAXSIZE  66
 
-/** A point on a ECC curve, stored in Jacbobian format such that (x,y,z) => (x/z^2, y/z^3, 1) when interpretted as affine */
+/** A point on a ECC curve, stored in Jacobian format such that (x,y,z) => (x/z^2, y/z^3, 1) when interpreted as affine */
 typedef struct {
     /** The x co-ordinate */
     void *x;
@@ -403,7 +415,6 @@ typedef struct ltc_ecc_sig_opts {
     *  according to RFC6979 is not enabled.
     */
    prng_state *prng;
-   int wprng;
 
    /** Enable generation of a recovery ID.
     *  This must be set in case one requires the recovery ID of a
@@ -421,18 +432,15 @@ typedef struct ltc_ecc_sig_opts {
 /** the ECC params provided */
 extern const ltc_ecc_curve ltc_ecc_curves[];
 
-void ecc_sizes(int *low, int *high);
 int  ecc_get_size(const ecc_key *key);
 
 int  ecc_find_curve(const char* name_or_oid, const ltc_ecc_curve** cu);
 int  ecc_set_curve(const ltc_ecc_curve *cu, ecc_key *key);
-int  ecc_generate_key(prng_state *prng, ecc_key *key);
 int  ecc_set_key(const unsigned char *in, unsigned long inlen, int type, ecc_key *key);
 int  ecc_get_key(unsigned char *out, unsigned long *outlen, int type, const ecc_key *key);
 int  ecc_get_oid_str(char *out, unsigned long *outlen, const ecc_key *key);
 
-int  ecc_make_key(prng_state *prng, int keysize, ecc_key *key);
-int  ecc_make_key_ex(prng_state *prng, ecc_key *key, const ltc_ecc_curve *cu);
+int  ecc_make_key_v2(prng_state *prng, const ltc_ecc_curve *cu, ecc_key *key);
 void ecc_free(ecc_key *key);
 
 #if defined(LTC_DER)
@@ -469,29 +477,27 @@ int ecc_verify_hash_v2(const unsigned char *sig,
                        const       ecc_key *key);
 
 #if defined(LTC_DER)
-int  ecc_encrypt_key(const unsigned char *in,   unsigned long inlen,
-                           unsigned char *out,  unsigned long *outlen,
-                           prng_state *prng, int hash,
-                           const ecc_key *key);
+int  ecc_encrypt_key_v2(const unsigned char *in,   unsigned long inlen,
+                              unsigned char *out,  unsigned long *outlen,
+                              prng_state *prng, int hash,
+                              const ecc_key *key);
 
 int  ecc_decrypt_key(const unsigned char *in,  unsigned long  inlen,
                            unsigned char *out, unsigned long *outlen,
                            const ecc_key *key);
 #endif /* LTC_DER */
 
-#define ltc_ecc_sign_hash(i, il, o, ol, p, wp, k)         \
+#define ltc_ecc_sign_hash(i, il, o, ol, p, k)             \
       ecc_sign_hash_v2(i, il, o, ol,                      \
                        &(ltc_ecc_sig_opts){               \
                            .type = LTC_ECCSIG_ANSIX962,   \
                            .prng = p,                     \
-                           .wprng = wp,                   \
                         }, k)
-#define ltc_ecc_sign_hash_rfc7518(i, il, o, ol, p, wp, k)    \
-      ecc_sign_hash_v2(i, il, o, ol,                         \
-                       &(ltc_ecc_sig_opts){                  \
-                           .type = LTC_ECCSIG_RFC7518,       \
-                           .prng = p,                        \
-                           .wprng = wp,                      \
+#define ltc_ecc_sign_hash_rfc7518(i, il, o, ol, p, k)     \
+      ecc_sign_hash_v2(i, il, o, ol,                      \
+                       &(ltc_ecc_sig_opts){               \
+                           .type = LTC_ECCSIG_RFC7518,    \
+                           .prng = p,                     \
                         }, k)
 
 #define ltc_ecc_verify_hash(s, sl, h, hl, st, k)          \
@@ -499,18 +505,44 @@ int  ecc_decrypt_key(const unsigned char *in,  unsigned long  inlen,
                          &(ltc_ecc_sig_opts){             \
                              .type = LTC_ECCSIG_ANSIX962, \
                           }, st, k)
-#define ltc_ecc_verify_hash_rfc7518(s, sl, h, hl, st, k)     \
-      ecc_verify_hash_v2(s, sl, h, hl,                       \
-                         &(ltc_ecc_sig_opts){                \
-                             .type = LTC_ECCSIG_RFC7518,     \
+#define ltc_ecc_verify_hash_rfc7518(s, sl, h, hl, st, k)  \
+      ecc_verify_hash_v2(s, sl, h, hl,                    \
+                         &(ltc_ecc_sig_opts){             \
+                             .type = LTC_ECCSIG_RFC7518,  \
                           }, st, k)
 
 #ifdef LTC_NO_DEPRECATED_APIS
-#define ecc_sign_hash ltc_ecc_sign_hash
+#define ecc_make_key_ex(p, wp, key, cu) ({ \
+      int LTC_TMPVAR(err) = ecc_make_key_v2(p, cu, key); \
+      LTC_UNUSED_PARAM(wp); \
+      LTC_TMPVAR(err); \
+      })
+#define ecc_sign_hash(i, il, o, ol, p, wp, k) ({ \
+      int LTC_TMPVAR(err) = ltc_ecc_sign_hash(i, il, o, ol, p, k); \
+      LTC_UNUSED_PARAM(wp); \
+      LTC_TMPVAR(err); \
+      })
+#define ecc_sign_hash_rfc7518(i, il, o, ol, p, wp, k) ({ \
+      int LTC_TMPVAR(err) = ltc_ecc_sign_hash_rfc7518(i, il, o, ol, p, k); \
+      LTC_UNUSED_PARAM(wp); \
+      LTC_TMPVAR(err); \
+      })
 #define ecc_verify_hash ltc_ecc_verify_hash
-#define ecc_sign_hash_rfc7518 ltc_ecc_sign_hash_rfc7518
 #define ecc_verify_hash_rfc7518 ltc_ecc_verify_hash_rfc7518
+#define ecc_encrypt_key(in, inlen, out, outlen, prng, wprng, hash, key) ({ \
+      int LTC_TMPVAR(err) = ecc_encrypt_key_v2(in, inlen, out, outlen, prng, hash, key); \
+      LTC_UNUSED_PARAM(wprng); \
+      LTC_TMPVAR(err); \
+      })
 #else /* LTC_NO_DEPRECATED_APIS */
+LTC_DEPRECATED(nothing. API will be removed)
+void ecc_sizes(int *low, int *high);
+LTC_DEPRECATED(nothing. API will be removed)
+int  ecc_make_key(prng_state *prng, int wprng, int keysize, ecc_key *key);
+LTC_DEPRECATED(ecc_make_key_v2)
+int  ecc_make_key_ex(prng_state *prng, int wprng, ecc_key *key, const ltc_ecc_curve *cu);
+LTC_DEPRECATED(nothing. API will be removed. ecc_make_key_v2 should work as a replacement)
+int ecc_generate_key(prng_state *prng, int wprng, ecc_key *key);
 #if defined(LTC_DER)
 LTC_DEPRECATED(ecc_sign_hash_v2)
 int ecc_sign_hash(const unsigned char *in,
@@ -528,6 +560,11 @@ int ecc_verify_hash(const unsigned char *sig,
                           unsigned long  hashlen,
                                     int *stat,
                     const       ecc_key *key);
+LTC_DEPRECATED(ecc_encrypt_key_v2)
+int  ecc_encrypt_key(const unsigned char *in,   unsigned long inlen,
+                           unsigned char *out,  unsigned long *outlen,
+                           prng_state *prng, int wprng, int hash,
+                           const ecc_key *key);
 #endif /* LTC_DER */
 
 LTC_DEPRECATED(ecc_sign_hash_v2)
@@ -649,7 +686,7 @@ typedef struct {
 } curve448_key;
 
 /** X448 Diffie-Hellman key exchange */
-int x448_make_key(prng_state *prng, int wprng, curve448_key *key);
+int x448_make_key(prng_state *prng, curve448_key *key);
 
 int x448_export(       unsigned char *out, unsigned long *outlen,
                                  int  which,
@@ -667,7 +704,7 @@ int x448_shared_secret(const curve448_key *private_key,
                              unsigned char *out, unsigned long *outlen);
 
 /** Ed448 Signature API */
-int ed448_make_key(prng_state *prng, int wprng, curve448_key *key);
+int ed448_make_key(prng_state *prng, curve448_key *key);
 
 int ed448_export(       unsigned char *out, unsigned long *outlen,
                                   int  which,

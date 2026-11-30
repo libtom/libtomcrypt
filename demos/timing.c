@@ -10,7 +10,6 @@
 
 static prng_state timing_prng;
 static const char *timing_prng_name;
-static int timing_prng_id;
 
 /* timing */
 #define KTIMES  25
@@ -168,7 +167,7 @@ static void time_keysched(void)
     kl   = cipher_descriptor[x].min_key_length;
     c1 = (ulong64)-1;
     for (y1 = 0; y1 < KTIMES; y1++) {
-       prng_descriptor[timing_prng_id].read(key, kl, &timing_prng);
+       timing_prng.desc.read(key, kl, &timing_prng);
        t_start();
        DO1(key);
        t1 = t_read();
@@ -621,36 +620,12 @@ static void time_prng(void)
    unsigned long x, y;
    int           err;
 
-   typedef int (*fp_prng_start)(prng_state*);
-
-   fp_prng_start prng_start[] = {
-#ifdef LTC_YARROW
-      yarrow_start,
-#endif
-#ifdef LTC_FORTUNA
-      fortuna_start,
-#endif
-#ifdef LTC_RC4
-      rc4_start,
-#endif
-#ifdef LTC_CHACHA20_PRNG
-      chacha20_prng_start,
-#endif
-#ifdef LTC_SOBER128
-      sober128_start,
-#endif
-#ifdef LTC_SPRNG
-      sprng_start,
-#endif
-      NULL
-   };
-
    fprintf(stderr, "Timing PRNGs - cycles/byte output, cycles add_entropy (32 bytes) :\n");
-   for (x = 0; prng_start[x] != NULL; x++) {
-      if (should_skip(prng_descriptor[x].name))
+   for (x = 0; x < TAB_SIZE && prng_descriptors[x] != NULL; x++) {
+      if (should_skip(prng_descriptors[x]->name))
          continue;
 
-      prng_start[x](&tprng);
+      prng_descriptors[x]->start(&tprng);
 
       /* sanity check on prng */
       if ((err = tprng.desc.test()) != CRYPT_OK) {
@@ -676,7 +651,7 @@ static void time_prng(void)
 #undef DO2
 #undef DO1
 
-#define DO1 prng_start[x](&tprng); tprng.desc.add_entropy(buf, 32, &tprng); tprng.desc.ready(&tprng); tprng.desc.done(&tprng);
+#define DO1 prng_descriptors[x]->start(&tprng); tprng.desc.add_entropy(buf, 32, &tprng); tprng.desc.ready(&tprng); tprng.desc.done(&tprng);
 #define DO2 DO1 DO1
       for (y = 0; y < 10000; y++) {
          t_start();
@@ -762,7 +737,6 @@ static void time_rsa(void)
       .u.crypt.lparam = (const unsigned char *)"testprog",
       .u.crypt.lparamlen = 8,
       .prng = &timing_prng,
-      .wprng = timing_prng_id,
       .params.hash_idx = find_hash("sha1"),
       .params.mgf1_hash_idx = find_hash("sha1"),
       .params.saltlen = 8,
@@ -933,39 +907,39 @@ static void time_ecc(void)
    ecc_key key;
    ulong64 t1, t2;
    unsigned char buf[2][256] = { 0 };
-   unsigned long i, w, x, y, z;
+   unsigned long w, x, y, z;
    int           err, stat, hashidx;
-   const unsigned long sizes[] = {
-#ifdef LTC_ECC_SECP112R1
-112/8,
-#endif
-#ifdef LTC_ECC_SECP128R1
-128/8,
-#endif
-#ifdef LTC_ECC_SECP160R1
-160/8,
-#endif
-#ifdef LTC_ECC_SECP192R1
-192/8,
-#endif
-#ifdef LTC_ECC_SECP224R1
-224/8,
-#endif
-#ifdef LTC_ECC_SECP256R1
-256/8,
-#endif
-#ifdef LTC_ECC_SECP384R1
-384/8,
-#endif
-#ifdef LTC_ECC_SECP521R1
-521/8,
-#endif
-100000};
+   const char *default_curves[] = {
+   #ifdef LTC_ECC_SECP112R1
+        "SECP112R1",
+   #endif
+   #ifdef LTC_ECC_SECP128R1
+        "SECP128R1",
+   #endif
+   #ifdef LTC_ECC_SECP160R1
+        "SECP160R1",
+   #endif
+   #ifdef LTC_ECC_SECP192R1
+        "SECP192R1",
+   #endif
+   #ifdef LTC_ECC_SECP224R1
+        "SECP224R1",
+   #endif
+   #ifdef LTC_ECC_SECP256R1
+        "SECP256R1",
+   #endif
+   #ifdef LTC_ECC_SECP384R1
+        "SECP384R1",
+   #endif
+   #ifdef LTC_ECC_SECP521R1
+        "SECP521R1",
+   #endif
+   };
    prng_state ecc_prng;
+   const struct ltc_prng_descriptor *prng_desc;
    ltc_ecc_sig_opts sig_opts = {
                                 .type = LTC_ECCSIG_RFC7518,
                                 .prng = &ecc_prng,
-                                .wprng = timing_prng_id
    };
    const unsigned char prng_entropy[] = {
                                           0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a,
@@ -976,11 +950,15 @@ static void time_ecc(void)
                                           0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c,
                                           0x1d, 0x1e, 0x1f, 0x20
    };
-   if ((err = prng_descriptor[timing_prng_id].pimport(prng_entropy, sizeof(prng_entropy), &ecc_prng)) != CRYPT_OK) {
+   if ((err = get_prng_descriptor(timing_prng_name, &prng_desc)) != CRYPT_OK) {
+      fprintf(stderr, "\n\nget_prng_descriptor() says %s!\n", error_to_string(err));
+      exit(EXIT_FAILURE);
+   }
+   if ((err = prng_desc->pimport(prng_entropy, sizeof(prng_entropy), &ecc_prng)) != CRYPT_OK) {
       fprintf(stderr, "\n\nprng.import() says %s!\n", error_to_string(err));
       exit(EXIT_FAILURE);
    }
-   if ((err = prng_descriptor[timing_prng_id].ready(&ecc_prng)) != CRYPT_OK) {
+   if ((err = ecc_prng.desc.ready(&ecc_prng)) != CRYPT_OK) {
       fprintf(stderr, "\n\nprng.ready() says %s!\n", error_to_string(err));
       exit(EXIT_FAILURE);
    }
@@ -988,12 +966,17 @@ static void time_ecc(void)
    if (ltc_mp.name == NULL) return;
    hashidx = find_hash("sha1");
 
-   for (x = sizes[i=0]; x < 100000; x = sizes[++i]) {
+   for (x = 0; x < LTC_ARRAY_SIZE(default_curves); x++) {
+       const ltc_ecc_curve *dp;
+       if ((err = ecc_find_curve(default_curves[x], &dp)) != CRYPT_OK) {
+          fprintf(stderr, "\n\necc_find_curve(%s) says %s!\n", default_curves[x], error_to_string(err));
+          exit(EXIT_FAILURE);
+       }
        t2 = 0;
        for (y = 0; y < 256; y++) {
            t_start();
            t1 = t_read();
-           if ((err = ecc_make_key(sig_opts.prng, x, &key)) != CRYPT_OK) {
+           if ((err = ecc_make_key_v2(sig_opts.prng, dp, &key)) != CRYPT_OK) {
               fprintf(stderr, "\n\necc_make_key says %s, wait...no it should say %s...damn you!\n", error_to_string(err), error_to_string(CRYPT_OK));
               exit(EXIT_FAILURE);
            }
@@ -1017,8 +1000,7 @@ static void time_ecc(void)
            t_start();
            t1 = t_read();
            z = sizeof(buf[1]);
-           if ((err = ecc_encrypt_key(buf[0], 20, buf[1], &z, sig_opts.prng, hashidx,
-                                      &key)) != CRYPT_OK) {
+           if ((err = ecc_encrypt_key_v2(buf[0], 20, buf[1], &z, sig_opts.prng, hashidx, &key)) != CRYPT_OK) {
               fprintf(stderr, "\n\necc_encrypt_key says %s, wait...no it should say %s...damn you!\n", error_to_string(err), error_to_string(CRYPT_OK));
               exit(EXIT_FAILURE);
            }
@@ -1292,8 +1274,8 @@ static void time_macs_(unsigned long MAC_SIZE)
       exit(EXIT_FAILURE);
    }
 
-   prng_descriptor[timing_prng_id].read(ctx.buf, ctx.size, &timing_prng);
-   prng_descriptor[timing_prng_id].read(ctx.key, sizeof(ctx.key), &timing_prng);
+   timing_prng.desc.read(ctx.buf, ctx.size, &timing_prng);
+   timing_prng.desc.read(ctx.key, sizeof(ctx.key), &timing_prng);
 
    for (n = 0; n < LTC_ARRAY_SIZE(time_funs); ++n) {
       if (!should_skip(time_funs[n].name))
@@ -1545,9 +1527,9 @@ static void time_eacs_(unsigned long MAC_SIZE)
 
    ctx.cipher_idx = find_cipher("aes");
 
-   prng_descriptor[timing_prng_id].read(ctx.buf, ctx.size, &timing_prng);
-   prng_descriptor[timing_prng_id].read(ctx.key, sizeof(ctx.key), &timing_prng);
-   prng_descriptor[timing_prng_id].read(ctx.IV, sizeof(ctx.IV), &timing_prng);
+   timing_prng.desc.read(ctx.buf, ctx.size, &timing_prng);
+   timing_prng.desc.read(ctx.key, sizeof(ctx.key), &timing_prng);
+   timing_prng.desc.read(ctx.IV, sizeof(ctx.IV), &timing_prng);
 
    for (n = 0; n < LTC_ARRAY_SIZE(time_funs); ++n) {
       if (!should_skip(time_funs[n].name))
@@ -1615,6 +1597,7 @@ const struct
 char *single_test = NULL;
 unsigned int i;
 const char* mpi_provider = NULL;
+const struct ltc_prng_descriptor *prng_desc = NULL;
 
 if (argc > 1) {
    if (strstr(argv[1], "-h")) {
@@ -1651,10 +1634,14 @@ register_all_hashes();
    } else if (argc > 3){
       filter_arg = argv[3];
    }
-if (find_prng("sober128") != -1)
-   timing_prng_name = "sober128";
-else
-   timing_prng_name = "yarrow";
+err = get_prng_descriptor("sober128", &prng_desc);
+if (err != CRYPT_OK || prng_desc == NULL)
+   err = get_prng_descriptor("yarrow", &prng_desc);
+if (err != CRYPT_OK) {
+   fprintf(stderr, "get_prng_descriptor failed: %s\n", error_to_string(err));
+   exit(EXIT_FAILURE);
+}
+prng_desc->start(&timing_prng);
 if ((err = rng_make_prng(128, &timing_prng, NULL)) != CRYPT_OK) {
    fprintf(stderr, "rng_make_prng failed: %s\n", error_to_string(err));
    exit(EXIT_FAILURE);

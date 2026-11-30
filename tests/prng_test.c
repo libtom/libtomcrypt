@@ -23,35 +23,21 @@ static unsigned long my_test_rng(unsigned char *buf, unsigned long len,
 int prng_test(void)
 {
    int           err = CRYPT_NOP;
-   int           x;
+   size_t        x;
    unsigned char buf[4096] = { 0 };
    unsigned long n, one;
    prng_state    nprng;
 
-   typedef int (*fp_prng_start)(prng_state*);
-   char name[2] = { 0 };
-
-   fp_prng_start prng_start[] = {
-#ifdef LTC_YARROW
-      yarrow_start,
-#endif
-#ifdef LTC_FORTUNA
-      fortuna_start,
-#endif
-#ifdef LTC_RC4
-      rc4_start,
-#endif
-#ifdef LTC_CHACHA20_PRNG
-      chacha20_prng_start,
-#endif
-#ifdef LTC_SOBER128
-      sober128_start,
-#endif
-#ifdef LTC_SPRNG
-      sprng_start,
-#endif
-      NULL
+   const char *prng_names[] = {
+                               "yarrow",
+                               "fortuna",
+                               "rc4",
+                               "chacha20",
+                               "sober128",
+                               "sprng",
+                               NULL
    };
+   const struct ltc_prng_descriptor *prng_desc = NULL;
 
 #ifdef LTC_PRNG_ENABLE_LTC_RNG
    unsigned long before;
@@ -61,7 +47,7 @@ int prng_test(void)
 
    before = my_test_rng_read;
 
-   if ((err = rng_make_prng(128, find_prng("yarrow"), &nprng, NULL)) != CRYPT_OK) {
+   if ((err = rng_make_prng(128, &nprng, NULL)) != CRYPT_OK) {
       fprintf(stderr, "rng_make_prng with 'my_test_rng' failed: %s\n", error_to_string(err));
       exit(EXIT_FAILURE);
    }
@@ -76,9 +62,12 @@ int prng_test(void)
 #endif
 
    /* test prngs (test, import/export) */
-   for (x = 0; x < TAB_SIZE && prng_start[x] != NULL; x++) {
-      name[0] = '0' + (unsigned)x;
-      DOX(prng_start[x](&nprng), name);
+   for (x = 0; x < LTC_ARRAY_SIZE(prng_names) && prng_names[x] != NULL; x++) {
+      if (get_prng_descriptor(prng_names[x], &prng_desc) != CRYPT_OK) {
+         fprintf(stderr, "Skipped PRNG test of: %s\n", prng_names[x]);
+         continue;
+      }
+      DOX(prng_desc->start(&nprng), prng_desc->name);
       DOX(nprng.desc.test(), nprng.desc.name);
       DOX(nprng.desc.add_entropy((unsigned char *)"helloworld12", 12, &nprng), nprng.desc.name);
       DOX(nprng.desc.ready(&nprng), nprng.desc.name);

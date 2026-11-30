@@ -619,7 +619,7 @@ typedef struct ltc_rsa_op_checked {
 int rsa_init(rsa_key *key);
 void rsa_shrink_key(rsa_key *key);
 int rsa_args_to_op_params(const unsigned char *lparam, unsigned long lparamlen,
-                          prng_state *prng, int prng_idx, int hash_idx,
+                          prng_state *prng, int hash_idx,
                           int padding, unsigned long saltlen,
                           ltc_rsa_op_parameters *params);
 int rsa_key_valid_op(ltc_rsa_op op, ltc_rsa_op_checked *params);
@@ -641,6 +641,7 @@ int dh_import_pkcs8_asn1(ltc_asn1_list *alg_id, ltc_asn1_list *priv_key, dh_key 
 
 /* ---- ECC Routines ---- */
 #ifdef LTC_MECC
+int ltc_ecc_generate_key(prng_state *prng, ecc_key *key);
 int ecc_set_curve_from_mpis(void *a, void *b, void *prime, void *order, void *gx, void *gy, unsigned long cofactor, ecc_key *key);
 int ecc_copy_curve(const ecc_key *srckey, ecc_key *key);
 int ecc_set_curve_by_size(int size, ecc_key *key);
@@ -839,7 +840,7 @@ int ec448_import_pkcs8_asn1(ltc_asn1_list *alg_id, ltc_asn1_list *priv_key,
                             enum ltc_oid_id id, curve448_key *key);
 int x448_import_pkcs8_asn1(ltc_asn1_list *alg_id, ltc_asn1_list *priv_key,
                            curve448_key *key);
-int ec448_keypair_internal(prng_state *prng, int wprng, unsigned char *pk, unsigned char *sk);
+int ec448_keypair_internal(prng_state *prng, unsigned char *pk, unsigned char *sk);
 int ec448_sk_to_pk_internal(unsigned char *pk, const unsigned char *sk);
 int ec448_sign_internal(unsigned char *sm, unsigned long long *smlen,
                         const unsigned char *m, unsigned long long mlen,
@@ -992,7 +993,6 @@ int ltc_pkcs_1_v1_5_encode(const unsigned char *msg,
                                            int  block_type,
                                  unsigned long  modulus_bitlen,
                                     prng_state *prng,
-                                           int  prng_idx,
                                  unsigned char *out,
                                  unsigned long *outlen);
 int ltc_pkcs_1_v1_5_decode(const unsigned char *msg,

@@ -35,9 +35,10 @@ int pkcs_1_os2ip(void *n, unsigned char *in, unsigned long inlen);
 LTC_DEPRECATED(nothing. API will be internal)
 int pkcs_1_v1_5_encode(const unsigned char *msg,
                              unsigned long  msglen,
-                             int            block_type,
+                                       int  block_type,
                              unsigned long  modulus_bitlen,
                                 prng_state *prng,
+                                       int  prng_idx,
                              unsigned char *out,
                              unsigned long *outlen);
 
@@ -68,7 +69,7 @@ int pkcs_1_oaep_decode(const unsigned char *msg,    unsigned long msglen,
 LTC_DEPRECATED(nothing. API will be internal)
 int pkcs_1_pss_encode(const unsigned char *msghash, unsigned long msghashlen,
                             unsigned long saltlen,  prng_state   *prng,
-                            int           hash_idx,
+                            int           prng_idx, int           hash_idx,
                             unsigned long modulus_bitlen,
                             unsigned char *out,     unsigned long *outlen);
 

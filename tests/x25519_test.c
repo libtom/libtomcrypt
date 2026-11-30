@@ -237,12 +237,11 @@ static int s_x25519_zero_shared_secret_test(void)
    curve25519_key alice, bob, zero_pub;
    unsigned char shared[32], zeros[32];
    unsigned long len;
-   int prng_idx = find_prng("yarrow");
 
    zeromem(zeros, sizeof(zeros));
 
-   DO(x25519_make_key(&yarrow_prng, prng_idx, &alice));
-   DO(x25519_make_key(&yarrow_prng, prng_idx, &bob));
+   DO(x25519_make_key(&yarrow_prng, &alice));
+   DO(x25519_make_key(&yarrow_prng, &bob));
 
    len = sizeof(shared);
    DO(x25519_shared_secret(&alice, &bob, shared, &len));

@@ -196,8 +196,7 @@ static LTC_INLINE int s_rsa_check_prng(ltc_rsa_op op, ltc_rsa_op_parameters *par
       return CRYPT_OK;
    if (params->prng == NULL)
       return CRYPT_INVALID_PRNG;
-   /* valid prng ? */
-   return prng_is_valid(params->wprng);
+   return CRYPT_OK;
 }
 
 int rsa_key_valid_op(ltc_rsa_op op, ltc_rsa_op_checked *check)

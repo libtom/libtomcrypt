@@ -87,21 +87,21 @@ cleanup:
 */
 int rsa_make_key(prng_state *prng, int size, long e, rsa_key *key)
 {
-   void *tltc_mp_e;
+   void *tmp_e;
    int err;
 
    if ((e < 3) || ((e & 1) == 0)) {
      return CRYPT_INVALID_ARG;
    }
 
-   if ((err = ltc_mp_init(&tltc_mp_e)) != CRYPT_OK) {
+   if ((err = ltc_mp_init(&tmp_e)) != CRYPT_OK) {
      return err;
    }
 
-   if ((err = ltc_mp_set_int(tltc_mp_e, e)) == CRYPT_OK)
+   if ((err = ltc_mp_set_int(tmp_e, e)) == CRYPT_OK)
      err = s_rsa_make_key(prng, size, tmp_e, key);
 
-   ltc_mp_clear(tltc_mp_e);
+   ltc_mp_clear(tmp_e);
 
    return err;
 }

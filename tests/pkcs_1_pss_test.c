@@ -124,8 +124,7 @@ int pkcs_1_pss_test(void)
 {
   prng_state* no_prng_state = no_prng_desc_get();
   ltc_rsa_op_parameters rsa_params = {
-                                      .wprng = register_prng(no_prng_desc),
-                                      .prng = (void*)no_prng_desc,
+                                      .prng = no_prng_state,
                                       .params.hash_idx = -1,
                                       .params.mgf1_hash_idx = -1,
                                       .padding = LTC_PKCS_1_PSS

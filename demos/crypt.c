@@ -162,15 +162,22 @@ int main(int argc, char *argv[])
       fclose(fdout);
 
    } else {  /* encrypt */
-      /* Setup yarrow for random bytes for IV */
-
+      /* Setup any PRNG for random bytes for IV */
+      if (prng_descriptors[0] == NULL) {
+         fprintf(stderr, "No PRNG has been enabled. Can't continue.\n");
+         exit(EXIT_FAILURE);
+      }
+      if ((err = prng_descriptors[0]->start(&prng)) != CRYPT_OK) {
+         fprintf(stderr, "%s_start err=%s\n", prng_descriptors[0]->name, error_to_string(err));
+         exit(EXIT_FAILURE);
+      }
       if ((err = rng_make_prng(128, &prng, NULL)) != CRYPT_OK) {
          printf("Error setting up PRNG, %s\n", error_to_string(err));
       }
 
       /* You can use rng_get_bytes on platforms that support it */
       /* x = rng_get_bytes(IV,ivsize,NULL);*/
-      x = yarrow_read(IV,ivsize,&prng);
+      x = prng.desc.read(IV,ivsize,&prng);
       if (x != ivsize) {
          printf("Error reading PRNG for IV required.\n");
          exit(-1);

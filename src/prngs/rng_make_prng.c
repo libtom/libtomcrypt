@@ -40,6 +40,8 @@ int rng_make_prng(int bits, prng_state *prng,
       import_entropy = prng->desc.add_entropy;
    }
 
+   LTC_ARGCHK(import_entropy != NULL);
+
    buf = XMALLOC(bytes);
    if (buf == NULL) {
       return CRYPT_MEM;

@@ -93,7 +93,7 @@ int rsa_sign_hash_v2(const unsigned char   *hash,   unsigned long  hashlen,
     }
 
     x = *siglen;
-    err = ltc_pkcs_1_v1_5_encode(tmpin_ro, y, LTC_PKCS_1_EMSA, modulus_bitlen, NULL, 0, sig, &x);
+    err = ltc_pkcs_1_v1_5_encode(tmpin_ro, y, LTC_PKCS_1_EMSA, modulus_bitlen, NULL, sig, &x);
 
     if (params->padding == LTC_PKCS_1_V1_5) {
       XFREE(tmpin);

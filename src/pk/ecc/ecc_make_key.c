@@ -17,24 +17,16 @@
   @param key          [out] Destination of the newly created key
   @return CRYPT_OK if successful, upon error all allocated memory will be freed
 */
-int ecc_make_key(prng_state *prng, int keysize, ecc_key *key)
-{
-   int err;
 
-   if ((err = ecc_set_curve_by_size(keysize, key)) != CRYPT_OK) { return err; }
-   if ((err = ecc_generate_key(prng, key)) != CRYPT_OK)  { return err; }
-   return CRYPT_OK;
-}
-
-int ecc_make_key_ex(prng_state *prng, ecc_key *key, const ltc_ecc_curve *cu)
+int ecc_make_key_v2(prng_state *prng, const ltc_ecc_curve *cu, ecc_key *key)
 {
    int err;
    if ((err = ecc_set_curve(cu, key)) != CRYPT_OK)             { return err; }
-   if ((err = ecc_generate_key(prng, key)) != CRYPT_OK) { return err; }
+   if ((err = ltc_ecc_generate_key(prng, key)) != CRYPT_OK) { return err; }
    return CRYPT_OK;
 }
 
-int ecc_generate_key(prng_state *prng, ecc_key *key)
+int ltc_ecc_generate_key(prng_state *prng, ecc_key *key)
 {
    int            err;
 

@@ -56,6 +56,11 @@ struct ltc_prng_descriptor {
     const char *name;
     /** size in bytes of exported state */
     int  export_size;
+    /** Start a PRNG state
+        @param prng   [out] The state to initialize
+        @return CRYPT_OK if successful
+    */
+    int (*start)(prng_state *prng);
     /** Add entropy to the PRNG
         @param in         The entropy
         @param inlen      Length of the entropy (octets)\
@@ -191,6 +196,24 @@ int  sober128_export(unsigned char *out, unsigned long *outlen, prng_state *prng
 int  sober128_import(const unsigned char *in, unsigned long inlen, prng_state *prng);
 int  sober128_test(void);
 #endif
+
+LTC_DEPRECATED(nothing. Functionality is removed)
+extern struct ltc_prng_descriptor prng_descriptor[];
+LTC_DEPRECATED(get_prng_descriptor)
+int find_prng(const char *name);
+LTC_DEPRECATED(nothing. Functionality is removed)
+int register_prng(const struct ltc_prng_descriptor *prng);
+LTC_DEPRECATED(nothing. Functionality is removed)
+int unregister_prng(const struct ltc_prng_descriptor *prng);
+LTC_DEPRECATED(nothing. Functionality is removed)
+int register_all_prngs(void);
+LTC_DEPRECATED(nothing. Functionality is removed)
+int prng_is_valid(int idx);
+LTC_MUTEX_PROTO(ltc_prng_mutex)
+
+/* A NULL terminated table of the available PRNG descriptors. */
+extern const struct ltc_prng_descriptor *prng_descriptors[];
+int get_prng_descriptor(const char *name, const struct ltc_prng_descriptor **prng_desc);
 
 /* Slow RNG you **might** be able to use to seed a PRNG with.  Be careful as this
  * might not work on all platforms as planned

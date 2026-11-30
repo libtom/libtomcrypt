@@ -137,13 +137,11 @@ static int s_x448_keygen_dh_test(void)
    curve448_key alice, bob;
    unsigned char ss_a[56], ss_b[56];
    unsigned long sslen;
-   int prng_idx;
 
-   prng_idx = find_prng("yarrow");
 
    /* Generate two key pairs */
-   DO(x448_make_key(&yarrow_prng, prng_idx, &alice));
-   DO(x448_make_key(&yarrow_prng, prng_idx, &bob));
+   DO(x448_make_key(&yarrow_prng, &alice));
+   DO(x448_make_key(&yarrow_prng, &bob));
    ENSURE(alice.type == PK_PRIVATE);
    ENSURE(alice.pka == LTC_PKA_X448);
 
@@ -198,13 +196,12 @@ static int s_x448_compat_test(void)
    curve448_key priv, pub, imported;
    unsigned char buf[1024];
    unsigned long buflen;
-   int prng_idx = find_prng("yarrow");
 
    XMEMSET(&priv, 0, sizeof(priv));
    XMEMSET(&pub, 0, sizeof(pub));
    XMEMSET(&imported, 0, sizeof(imported));
 
-   DO(x448_make_key(&yarrow_prng, prng_idx, &priv));
+   DO(x448_make_key(&yarrow_prng, &priv));
 
    /* private PKCS#8 export -> import */
    buflen = sizeof(buf);
@@ -232,12 +229,11 @@ static int s_x448_zero_shared_secret_test(void)
    curve448_key alice, bob, zero_pub;
    unsigned char shared[56], zeros[56];
    unsigned long len;
-   int prng_idx = find_prng("yarrow");
 
    zeromem(zeros, sizeof(zeros));
 
-   DO(x448_make_key(&yarrow_prng, prng_idx, &alice));
-   DO(x448_make_key(&yarrow_prng, prng_idx, &bob));
+   DO(x448_make_key(&yarrow_prng, &alice));
+   DO(x448_make_key(&yarrow_prng, &bob));
 
    len = sizeof(shared);
    DO(x448_shared_secret(&alice, &bob, shared, &len));
