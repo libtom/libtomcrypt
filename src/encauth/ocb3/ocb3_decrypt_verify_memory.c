@@ -48,7 +48,7 @@ int ocb3_decrypt_verify_memory(int cipher,
    taglen = MIN(taglen, MAXBLOCKSIZE);
 
    /* allocate memory */
-   buf = XMALLOC(taglen);
+   buf = XMALLOC0(taglen);
    ocb = XMALLOC(sizeof(ocb3_state));
    if (ocb == NULL || buf == NULL) {
       if (ocb != NULL) {

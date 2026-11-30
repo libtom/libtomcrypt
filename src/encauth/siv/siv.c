@@ -362,7 +362,7 @@ int siv_decrypt_memory(                int  cipher,
       return err;
    }
    *ptlen = ctlen - 16;
-   pt_work = XMALLOC(*ptlen);
+   pt_work = XMALLOC0(*ptlen);
    if (pt_work == NULL) {
       return CRYPT_MEM;
    }
@@ -450,7 +450,7 @@ int siv_memory(                int  cipher,           int  direction,
    } else {
       buf_len = inlen;
    }
-   buf = XMALLOC(buf_len);
+   buf = XMALLOC0(buf_len);
    if (buf == NULL)
       return CRYPT_MEM;
 
