@@ -642,7 +642,7 @@ static int s_decode_header(unsigned char *in, unsigned long *inlen, struct kdf_o
    ulong32 num_keys;
    unsigned long i;
 
-   void *magic = strstr((const char*)in, "openssh-key-v1");
+   const void *magic = strstr((const char*)in, "openssh-key-v1");
    unsigned long slen = XSTRLEN("openssh-key-v1");
    unsigned char *start = &in[slen + 1];
    unsigned long len = *inlen - slen - 1;
