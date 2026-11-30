@@ -151,7 +151,7 @@ int pkcs_5_test (void)
     unsigned char DK[40];
     unsigned long dkLen;
     int i, err;
-    int tested=0, failed=0;
+    int failed=0;
     int hash = find_hash("sha1");
     if (hash == -1)
     {
@@ -163,7 +163,6 @@ int pkcs_5_test (void)
 
     /* testing alg 2 */
     for(i=0; i < (int)(sizeof(cases_5_2) / sizeof(cases_5_2[0])); i++) {
-        ++tested;
         dkLen = cases_5_2[i].dkLen;
         if((err = pkcs_5_alg2((unsigned char*)cases_5_2[i].P, cases_5_2[i].P_len,
                               (unsigned char*)cases_5_2[i].S, cases_5_2[i].S_len,
@@ -181,7 +180,7 @@ int pkcs_5_test (void)
     }
 
     /* testing alg 1 */
-    for(i=0; i < (int)(sizeof(cases_5_1) / sizeof(case_item)); i++, tested++) {
+    for(i=0; i < (int)(sizeof(cases_5_1) / sizeof(case_item)); i++) {
         dkLen = cases_5_1[i].dkLen;
         if((err = pkcs_5_alg1((unsigned char*)cases_5_1[i].P, cases_5_1[i].P_len,
                               (unsigned char*)cases_5_1[i].S,
@@ -199,7 +198,7 @@ int pkcs_5_test (void)
     }
 
     /* testing alg 1_openssl */
-    for(i = 0; i < (int)(sizeof(cases_5_1o) / sizeof(cases_5_1o[0])); i++, tested++) {
+    for(i = 0; i < (int)(sizeof(cases_5_1o) / sizeof(cases_5_1o[0])); i++) {
         dkLen = cases_5_1o[i].dkLen;
         if ((err = pkcs_5_alg1_openssl((unsigned char*)cases_5_1o[i].P, cases_5_1o[i].P_len,
                                        (unsigned char*)cases_5_1o[i].S,
