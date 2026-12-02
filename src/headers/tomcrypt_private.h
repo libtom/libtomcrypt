@@ -854,7 +854,7 @@ int ec448_verify_internal(int *stat, unsigned char *m, unsigned long long *mlen,
 int ec448_prehash_internal(unsigned char *out, const unsigned char *msg, unsigned long long msglen);
 int ec448_crypto_ctx(unsigned char *out, unsigned long *outlen, unsigned char flag,
                    const unsigned char *ctx, unsigned long ctxlen);
-int ec448_scalarmult_internal(unsigned char *out, const unsigned char *scalar, const unsigned char *point);
+void ec448_scalarmult_internal(unsigned char *out, const unsigned char *scalar, const unsigned char *point);
 int ec448_scalarmult_base_internal(unsigned char *out, const unsigned char *scalar);
 int ed448_import_pkcs8_asn1(ltc_asn1_list *alg_id, ltc_asn1_list *priv_key,
                             curve448_key *key);

@@ -877,7 +877,7 @@ int ec448_prehash_internal(unsigned char *out, const unsigned char *msg, unsigne
 
 
 /* X448 scalar multiplication (RFC 7748 Montgomery ladder) */
-int ec448_scalarmult_internal(unsigned char *out, const unsigned char *scalar, const unsigned char *point)
+void ec448_scalarmult_internal(unsigned char *out, const unsigned char *scalar, const unsigned char *point)
 {
    unsigned char sk[56];
    gf448 x1, x2, z2, x3, z3;
@@ -940,7 +940,6 @@ int ec448_scalarmult_internal(unsigned char *out, const unsigned char *scalar, c
    s_gf448_encode(out, x2);
 
    zeromem(sk, sizeof(sk));
-   return CRYPT_OK;
 }
 
 /* X448 scalar multiplication with base point u=5 */
