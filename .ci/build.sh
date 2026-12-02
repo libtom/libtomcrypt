@@ -18,7 +18,7 @@ cnt=$(wc -l < gcc_2.txt)
 # ignore 1 line since ar prints to stderr instead of stdout and ar is called for
 # $(LIBNAME)
 if [[ $mret -ne 0 ]] || [[ $cnt -gt 1 ]]; then
-   echo "build $1 failed! printing gcc_2.txt now for convenience"
+   echo "build $1 (\"$2\", \"$3\", \"$4\", \"$5\") failed! printing gcc_2.txt now for convenience"
    cat gcc_2.txt
    exit 1
 fi
