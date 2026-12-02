@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - develop
+      - 'ci/**'
     paths:
       - '.github/Dockerfile.ci'
       - '.github/workflows/build-ci-containers.yml'
@@ -30,6 +31,9 @@ jobs:
             platforms: linux/amd64,linux/arm64
           - tag: ubuntu-24.04
             base: ubuntu:24.04
+            platforms: linux/amd64,linux/arm64
+          - tag: ubuntu-26.04
+            base: ubuntu:26.04
             platforms: linux/amd64,linux/arm64
 
     steps:
