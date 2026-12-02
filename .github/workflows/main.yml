@@ -23,7 +23,8 @@ concurrency:
 jobs:
   Docs:
     runs-on: ubuntu-24.04
-    container: texlive/texlive:latest-medium
+    container:
+      image: ghcr.io/${{ github.repository }}/ci:texlive-medium
     steps:
       - uses: actions/checkout@v4
       - name: generate PDF
@@ -35,12 +36,15 @@ jobs:
         with:
           name: crypt-${{ github.run_id }}.pdf
           path: crypt-${{ github.run_id }}.pdf
+
   Build:
     runs-on: ${{ matrix.os }}
+    container:
+      image: ghcr.io/${{ github.repository }}/ci:${{ matrix.os }}
     strategy:
       matrix:
         cc: [ gcc, clang ]
-        os: [ ubuntu-22.04, ubuntu-24.04 ]
+        os: [ ubuntu-22.04, ubuntu-24.04, ubuntu-26.04 ]
         config:
           - { BUILDNAME: 'META_BUILDS',             BUILDOPTIONS: '-DGMP_DESC',                                                           BUILDSCRIPT: '.ci/meta_builds.sh' }
           - { BUILDNAME: 'VALGRIND',                BUILDOPTIONS: '',                                                                     BUILDSCRIPT: '.ci/valgrind.sh' }
@@ -53,18 +57,6 @@ jobs:
           - { BUILDNAME: 'STOCK+ARGTYPE=4',         BUILDOPTIONS: '-DARGTYPE=4',                                                          BUILDSCRIPT: '.ci/run.sh' }
     steps:
       - uses: actions/checkout@v4
-      - name: install dependencies
-        uses: nick-fields/retry@v4.0.0
-        with:
-          timeout_minutes: 20
-          max_attempts: 3
-          command: |
-            sudo apt-get update -qq
-            sudo apt-get install -y libgmp-dev valgrind libtool-bin clang-tools lcov ruby clang
-            sudo apt-get remove -y libtommath1
-            sudo gem install coveralls-lcov
-            curl -s https://packagecloud.io/install/repositories/libtom/packages/script.deb.sh | sudo bash
-            sudo apt-get install libtfm-git-dev libtommath-git-dev
       - name: run tests
         env:
           CC: "${{ matrix.cc }}"
@@ -100,22 +92,14 @@ jobs:
 
   Amalgam:
     runs-on: ${{ matrix.os }}
+    container:
+      image: ghcr.io/${{ github.repository }}/ci:${{ matrix.os }}
     strategy:
       matrix:
         cc: [ gcc, clang ]
-        os: [ ubuntu-22.04, ubuntu-24.04 ]
+        os: [ ubuntu-22.04, ubuntu-24.04, ubuntu-26.04 ]
     steps:
       - uses: actions/checkout@v4
-      - name: install dependencies
-        uses: nick-fields/retry@v4.0.0
-        with:
-          timeout_minutes: 20
-          max_attempts: 3
-          command: |
-            sudo apt-get update -qq
-            sudo apt-get remove -y libtommath1
-            curl -s https://packagecloud.io/install/repositories/libtom/packages/script.deb.sh | sudo bash
-            sudo apt-get install libtommath-git-dev
       - name: run tests
         env:
           CC: "${{ matrix.cc }}"
@@ -125,9 +109,17 @@ jobs:
 
   CMake:
     runs-on: ${{ matrix.os }}
+    container:
+      image: ghcr.io/${{ github.repository }}/ci:${{ matrix.image_tag }}
     strategy:
       matrix:
-        os: [ ubuntu-22.04, ubuntu-24.04, ubuntu-22.04-arm, ubuntu-24.04-arm ]
+        include:
+          - { os: ubuntu-22.04,     image_tag: ubuntu-22.04 }
+          - { os: ubuntu-22.04-arm, image_tag: ubuntu-22.04 }
+          - { os: ubuntu-24.04,     image_tag: ubuntu-24.04 }
+          - { os: ubuntu-24.04-arm, image_tag: ubuntu-24.04 }
+          - { os: ubuntu-26.04,     image_tag: ubuntu-26.04 }
+          - { os: ubuntu-26.04-arm, image_tag: ubuntu-26.04 }
         build_type: [ '', -DCMAKE_BUILD_TYPE=Debug, -DCMAKE_BUILD_TYPE=Release, -DCMAKE_BUILD_TYPE=RelWithDebInfo, -DCMAKE_BUILD_TYPE=MinSizeRel ]
         cc: [ clang, gcc ]
         cflags: [ '', '-DLTC_CFLAGS="-DLTC_NO_ASM"']
@@ -138,17 +130,6 @@ jobs:
           - { CMAKEOPTIONS: '-DBUILD_SHARED_LIBS=On'  }
     steps:
       - uses: actions/checkout@v4
-      - name: install dependencies
-        uses: nick-fields/retry@v4.0.0
-        with:
-          timeout_minutes: 20
-          max_attempts: 3
-          command: |
-            sudo apt-get update -qq
-            sudo apt-get remove -y libtommath1
-            curl -s https://packagecloud.io/install/repositories/libtom/packages/script.deb.sh | sudo bash
-            sudo apt-get install libtommath-git-dev
-            sudo apt-get install -y cmake gcc clang llvm
       - name: build
         run: |
           mkdir build
