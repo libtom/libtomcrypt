@@ -1,0 +1,32 @@
+ARG BASE_IMAGE=ubuntu:24.04
+FROM ${BASE_IMAGE}
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update -qq && \
+    apt-get install -y --no-install-recommends \
+      build-essential \
+      ca-certificates \
+      clang \
+      clang-tools \
+      cmake \
+      curl \
+      gcc \
+      git \
+      lcov \
+      libgmp-dev \
+      libtool-bin \
+      llvm \
+      make \
+      ruby \
+      ruby-dev \
+      valgrind \
+      xz-utils && \
+    apt-get remove -y libtommath1 || true && \
+    gem install --no-document coveralls-lcov && \
+    curl -fsSL https://packagecloud.io/install/repositories/libtom/packages/script.deb.sh | bash && \
+    apt-get install -y --no-install-recommends \
+      libtfm-git-dev \
+      libtommath-git-dev && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
