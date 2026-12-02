@@ -6,6 +6,82 @@
 #ifndef LTC_NO_DEPRECATED_APIS
 
 #ifdef LTC_MECC
+
+void ecc_sizes(int *low, int *high)
+{
+  int i, size;
+  void *prime;
+
+  LTC_ARGCHKVD(low  != NULL);
+  LTC_ARGCHKVD(high != NULL);
+
+  *low = INT_MAX;
+  *high = 0;
+
+  if (ltc_mp_init(&prime) == CRYPT_OK) {
+    for (i = 0; ltc_ecc_curves[i].prime != NULL; i++) {
+       if (ltc_mp_read_radix(prime, ltc_ecc_curves[i].prime, 16) == CRYPT_OK) {
+         size = ltc_mp_unsigned_bin_size(prime);
+         if (size < *low)  *low  = size;
+         if (size > *high) *high = size;
+       }
+    }
+    ltc_mp_clear(prime);
+  }
+}
+
+/**
+  Make a new ECC key
+  @param prng         An active PRNG state
+  @param wprng        [Ignored]
+  @param keysize      The keysize for the new key (in octets from 20 to 65 bytes)
+  @param key          [out] Destination of the newly created key
+  @return CRYPT_OK if successful, upon error all allocated memory will be freed
+*/
+int ecc_make_key(prng_state *prng, int wprng, int keysize, ecc_key *key)
+{
+   int err;
+
+   LTC_UNUSED_PARAM(wprng);
+
+   if ((err = ecc_set_curve_by_size(keysize, key)) != CRYPT_OK) { return err; }
+   if ((err = ltc_ecc_generate_key(prng, key)) != CRYPT_OK)  { return err; }
+   return CRYPT_OK;
+}
+
+int ecc_make_key_ex(prng_state *prng, int wprng, ecc_key *key, const ltc_ecc_curve *cu)
+{
+   LTC_UNUSED_PARAM(wprng);
+   return ecc_make_key_v2(prng, cu, key);
+}
+
+int ecc_generate_key(prng_state *prng, int wprng, ecc_key *key)
+{
+   LTC_UNUSED_PARAM(wprng);
+   return ltc_ecc_generate_key(prng, key);
+}
+
+/**
+  Encrypt a symmetric key with ECC
+  @param in         The symmetric key you want to encrypt
+  @param inlen      The length of the key to encrypt (octets)
+  @param out        [out] The destination for the ciphertext
+  @param outlen     [in/out] The max size and resulting size of the ciphertext
+  @param prng       An active PRNG state
+  @param wprng      [Ignored]
+  @param hash       The index of the hash you want to use
+  @param key        The ECC key you want to encrypt to
+  @return CRYPT_OK if successful
+*/
+int ecc_encrypt_key(const unsigned char *in,   unsigned long inlen,
+                          unsigned char *out,  unsigned long *outlen,
+                          prng_state *prng, int wprng, int hash,
+                          const ecc_key *key)
+{
+   LTC_UNUSED_PARAM(wprng);
+   return ecc_encrypt_key_v2(in, inlen, out, outlen, prng, hash, key);
+}
+
 /**
   Sign a message digest (ANSI X9.62 format)
   @param in        The message digest to sign
@@ -21,7 +97,8 @@ int ecc_sign_hash(const unsigned char *in,  unsigned long inlen,
                         unsigned char *out, unsigned long *outlen,
                         prng_state *prng, int  wprng, const ecc_key *key)
 {
-   return ltc_ecc_sign_hash(in, inlen, out, outlen, prng, wprng, key);
+   LTC_UNUSED_PARAM(wprng);
+   return ltc_ecc_sign_hash(in, inlen, out, outlen, prng, key);
 }
 
 /**
@@ -58,7 +135,8 @@ int ecc_sign_hash_rfc7518(const unsigned char *in,  unsigned long inlen,
                           unsigned char *out, unsigned long *outlen,
                           prng_state *prng, int  wprng, const ecc_key *key)
 {
-   return ltc_ecc_sign_hash_rfc7518(in, inlen, out, outlen, prng, wprng, key);
+   LTC_UNUSED_PARAM(wprng);
+   return ltc_ecc_sign_hash_rfc7518(in, inlen, out, outlen, prng, key);
 }
 
 /**
@@ -104,8 +182,9 @@ int rsa_encrypt_key_ex(const unsigned char *in,       unsigned long  inlen,
 {
    int err;
    ltc_rsa_op_parameters params;
+   LTC_UNUSED_PARAM(prng_idx);
    if ((err = rsa_args_to_op_params(lparam, lparamlen,
-                                    prng, prng_idx,
+                                    prng,
                                     hash_idx,
                                     padding, 0,
                                     &params)) != CRYPT_OK) {
@@ -137,7 +216,7 @@ int rsa_decrypt_key_ex(const unsigned char *in,             unsigned long  inlen
    int err;
    ltc_rsa_op_parameters params;
    if ((err = rsa_args_to_op_params(lparam, lparamlen,
-                                    NULL, -1,
+                                    NULL,
                                     hash_idx,
                                     padding, 0,
                                     &params)) != CRYPT_OK) {
@@ -169,8 +248,9 @@ int rsa_sign_hash_ex(const unsigned char *in,       unsigned long  inlen,
 {
    int err;
    ltc_rsa_op_parameters params;
+   LTC_UNUSED_PARAM(prng_idx);
    if ((err = rsa_args_to_op_params(NULL, 0,
-                                    prng, prng_idx,
+                                    prng,
                                     hash_idx,
                                     padding, saltlen,
                                     &params)) != CRYPT_OK) {
@@ -201,7 +281,7 @@ int rsa_verify_hash_ex(const unsigned char *sig,            unsigned long  sigle
    int err;
    ltc_rsa_op_parameters params;
    if ((err = rsa_args_to_op_params(NULL, 0,
-                                    NULL, -1,
+                                    NULL,
                                     hash_idx,
                                     padding, saltlen,
                                     &params)) != CRYPT_OK) {
@@ -211,7 +291,7 @@ int rsa_verify_hash_ex(const unsigned char *sig,            unsigned long  sigle
 }
 
 int rsa_args_to_op_params(const unsigned char *lparam, unsigned long lparamlen,
-                          prng_state *prng, int prng_idx, int hash_idx,
+                          prng_state *prng, int hash_idx,
                           int padding, unsigned long saltlen,
                           ltc_rsa_op_parameters *params)
 {
@@ -220,7 +300,6 @@ int rsa_args_to_op_params(const unsigned char *lparam, unsigned long lparamlen,
                                .u.crypt.lparam = lparam,
                                .u.crypt.lparamlen = lparamlen,
                                .prng = prng,
-                               .wprng = prng_idx,
                                .padding = padding,
                                .params.saltlen = saltlen,
                                .params.hash_idx = -1,
@@ -280,8 +359,9 @@ int pkcs_1_oaep_encode(const unsigned char *msg,    unsigned long msglen,
 {
    int err;
    ltc_rsa_op_parameters params;
+   LTC_UNUSED_PARAM(prng_idx);
    if ((err = rsa_args_to_op_params(lparam, lparamlen,
-                                    prng, prng_idx,
+                                    prng,
                                     hash_idx,
                                     LTC_PKCS_1_OAEP, 0,
                                     &params)) != CRYPT_OK) {
@@ -313,7 +393,7 @@ int pkcs_1_oaep_decode(const unsigned char *msg,    unsigned long msglen,
    int err;
    ltc_rsa_op_parameters params;
    if ((err = rsa_args_to_op_params(lparam, lparamlen,
-                                    NULL, -1,
+                                    NULL,
                                     hash_idx,
                                     LTC_PKCS_1_OAEP, 0,
                                     &params)) != CRYPT_OK) {
@@ -343,8 +423,9 @@ int pkcs_1_pss_encode(const unsigned char *msghash,  unsigned long msghashlen,
 {
    int err;
    ltc_rsa_op_parameters params;
+   LTC_UNUSED_PARAM(prng_idx);
    if ((err = rsa_args_to_op_params(NULL, 0,
-                                    prng, prng_idx,
+                                    prng,
                                     hash_idx,
                                     LTC_PKCS_1_PSS, saltlen,
                                     &params)) != CRYPT_OK) {
@@ -373,7 +454,7 @@ int pkcs_1_pss_decode(const unsigned char *msghash, unsigned long msghashlen,
    int err;
    ltc_rsa_op_parameters params;
    if ((err = rsa_args_to_op_params(NULL, 0,
-                                    NULL, -1,
+                                    NULL,
                                     hash_idx,
                                     LTC_PKCS_1_PSS, saltlen,
                                     &params)) != CRYPT_OK) {
@@ -406,9 +487,10 @@ int pkcs_1_v1_5_encode(const unsigned char *msg,
                              unsigned char *out,
                              unsigned long *outlen)
 {
+   LTC_UNUSED_PARAM(prng_idx);
    return ltc_pkcs_1_v1_5_encode(msg, msglen,
                                  block_type, modulus_bitlen,
-                                 prng, prng_idx,
+                                 prng,
                                  out, outlen);
 }
 
@@ -443,5 +525,36 @@ int compare_testvector(const void* is, const unsigned long is_len, const void* s
 {
    return ltc_compare_testvector(is, is_len, should, should_len, what, which);
 }
+
+/* ---- PRNG Stuff ---- */
+struct ltc_prng_descriptor prng_descriptor[TAB_SIZE] = {
+{ NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL }
+};
+
+int find_prng(const char *name)
+{
+   LTC_UNUSED_PARAM(name);
+   return -1;
+}
+int register_prng(const struct ltc_prng_descriptor *prng)
+{
+   LTC_UNUSED_PARAM(prng);
+   return CRYPT_INVALID_PRNG;
+}
+int unregister_prng(const struct ltc_prng_descriptor *prng)
+{
+   LTC_UNUSED_PARAM(prng);
+   return CRYPT_INVALID_PRNG;
+}
+int register_all_prngs(void)
+{
+   return CRYPT_INVALID_PRNG;
+}
+int prng_is_valid(int idx)
+{
+   LTC_UNUSED_PARAM(idx);
+   return CRYPT_INVALID_PRNG;
+}
+LTC_MUTEX_GLOBAL(ltc_prng_mutex)
 
 #endif /* LTC_NO_DEPRECATED_APIS */

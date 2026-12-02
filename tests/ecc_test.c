@@ -26,32 +26,33 @@ const unsigned char ltc_ecc_long_pri_test_key[] = { /* private + long public, ex
 };
 const unsigned long ltc_ecc_long_pri_test_key_sz = sizeof(ltc_ecc_long_pri_test_key);
 
-static unsigned int sizes[] = {
+static const char *default_curves[] = {
 #ifdef LTC_ECC_SECP112R1
-14,
+     "SECP112R1",
 #endif
 #ifdef LTC_ECC_SECP128R1
-16,
+     "SECP128R1",
 #endif
 #ifdef LTC_ECC_SECP160R1
-20,
+     "SECP160R1",
 #endif
 #ifdef LTC_ECC_SECP192R1
-24,
+     "SECP192R1",
 #endif
 #ifdef LTC_ECC_SECP224R1
-28,
+     "SECP224R1",
 #endif
 #ifdef LTC_ECC_SECP256R1
-32,
+     "SECP256R1",
 #endif
 #ifdef LTC_ECC_SECP384R1
-48,
+     "SECP384R1",
 #endif
-#ifdef LTC_ECC_SECP512R1
-66
+#ifdef LTC_ECC_SECP521R1
+     "SECP521R1",
 #endif
 };
+
 
 static const char* curvenames[] = {
 #ifdef LTC_ECC_SECP112R1
@@ -146,8 +147,9 @@ static int s_ecc_test_shamir(void)
    void *a, *modulus, *mp, *kA, *kB, *rA, *rB;
    void *mu, *ma;
    ecc_point *G, *A, *B, *C1, *C2;
-   int x, y, z;
+   int x, y;
    unsigned char buf[ECC_BUF_SIZE];
+   unsigned long prime_size;
 
    DO(ltc_mp_init_multi(&kA, &kB, &rA, &rB, &modulus, &a, &mu, &ma, LTC_NULL));
    LTC_ARGCHK((G  = ltc_ecc_new_point()) != NULL);
@@ -156,19 +158,18 @@ static int s_ecc_test_shamir(void)
    LTC_ARGCHK((C1 = ltc_ecc_new_point()) != NULL);
    LTC_ARGCHK((C2 = ltc_ecc_new_point()) != NULL);
 
-   for (x = 0; x < (int)LTC_ARRAY_SIZE(sizes); x++) {
+   for (x = 0; x < (int)LTC_ARRAY_SIZE(default_curves); x++) {
        /* get the base point */
-       for (z = 0; ltc_ecc_curves[z].prime != NULL; z++) {
-           DO(ltc_mp_read_radix(modulus, ltc_ecc_curves[z].prime, 16));
-           if (sizes[x] <= ltc_mp_unsigned_bin_size(modulus)) break;
-       }
-       LTC_ARGCHK(ltc_ecc_curves[z].prime != NULL);
+       const ltc_ecc_curve *dp;
+       DO(ecc_find_curve(default_curves[x], &dp));
+       DO(ltc_mp_read_radix(modulus, dp->prime, 16));
+       prime_size = ltc_mp_unsigned_bin_size(modulus);
 
        /* load it */
-       DO(ltc_mp_read_radix(G->x, ltc_ecc_curves[z].Gx, 16));
-       DO(ltc_mp_read_radix(G->y, ltc_ecc_curves[z].Gy, 16));
+       DO(ltc_mp_read_radix(G->x, dp->Gx, 16));
+       DO(ltc_mp_read_radix(G->y, dp->Gy, 16));
        DO(ltc_mp_set(G->z, 1));
-       DO(ltc_mp_read_radix(a, ltc_ecc_curves[z].A, 16));
+       DO(ltc_mp_read_radix(a, dp->A, 16));
        DO(ltc_mp_montgomery_setup(modulus, &mp));
        DO(ltc_mp_montgomery_normalization(mu, modulus));
        DO(ltc_mp_mulmod(a, mu, modulus, ma));
@@ -176,10 +177,10 @@ static int s_ecc_test_shamir(void)
        /* do 100 random tests */
        for (y = 0; y < 100; y++) {
           /* pick a random r1, r2 */
-          ENSURE(yarrow_read(buf, sizes[x], &yarrow_prng) == sizes[x]);
-          DO(ltc_mp_read_unsigned_bin(rA, buf, sizes[x]));
-          ENSURE(yarrow_read(buf, sizes[x], &yarrow_prng) == sizes[x]);
-          DO(ltc_mp_read_unsigned_bin(rB, buf, sizes[x]));
+          ENSURE(yarrow_read(buf, prime_size, &yarrow_prng) == prime_size);
+          DO(ltc_mp_read_unsigned_bin(rA, buf, prime_size));
+          ENSURE(yarrow_read(buf, prime_size, &yarrow_prng) == prime_size);
+          DO(ltc_mp_read_unsigned_bin(rB, buf, prime_size));
 
           /* compute rA * G = A */
           DO(ltc_mp.ecc_ptmul(rA, G, A, a, modulus, 1));
@@ -188,10 +189,10 @@ static int s_ecc_test_shamir(void)
           DO(ltc_mp.ecc_ptmul(rB, G, B, a, modulus, 1));
 
           /* pick a random kA, kB */
-          ENSURE(yarrow_read(buf, sizes[x], &yarrow_prng) == sizes[x]);
-          DO(ltc_mp_read_unsigned_bin(kA, buf, sizes[x]));
-          ENSURE(yarrow_read(buf, sizes[x], &yarrow_prng) == sizes[x]);
-          DO(ltc_mp_read_unsigned_bin(kB, buf, sizes[x]));
+          ENSURE(yarrow_read(buf, prime_size, &yarrow_prng) == prime_size);
+          DO(ltc_mp_read_unsigned_bin(kA, buf, prime_size));
+          ENSURE(yarrow_read(buf, prime_size, &yarrow_prng) == prime_size);
+          DO(ltc_mp_read_unsigned_bin(kB, buf, prime_size));
 
           /* now, compute kA*A + kB*B = C1 using the older method */
           DO(ltc_mp.ecc_ptmul(kA, A, C1, a, modulus, 0));
@@ -204,7 +205,7 @@ static int s_ecc_test_shamir(void)
 
           /* is they the sames?  */
           if ((ltc_mp_cmp(C1->x, C2->x) != LTC_MP_EQ) || (ltc_mp_cmp(C1->y, C2->y) != LTC_MP_EQ) || (ltc_mp_cmp(C1->z, C2->z) != LTC_MP_EQ)) {
-             fprintf(stderr, "ECC failed shamir test: size=%d, testno=%d\n", sizes[x], y);
+             fprintf(stderr, "ECC failed shamir test: size=%lu, testno=%d\n", prime_size, y);
              return 1;
           }
       }
@@ -223,14 +224,13 @@ static int s_ecc_test_shamir(void)
 /* https://github.com/libtom/libtomcrypt/issues/630 */
 static int s_ecc_issue630(void)
 {
+   const ltc_ecc_curve *dp;
    unsigned char protected_buffer[30], protected_buffer_copy[30];
    unsigned long keylen = 0;
    ecc_key key;
-   int low, high;
 
-   ecc_sizes(&low, &high);
-
-   DO(ecc_make_key (&yarrow_prng, find_prng ("yarrow"), high, &key));
+   DO(ecc_find_curve(default_curves[LTC_ARRAY_SIZE(default_curves) - 1], &dp));
+   DO(ecc_make_key_v2(&yarrow_prng, dp, &key));
    if (yarrow_read(protected_buffer, sizeof(protected_buffer), &yarrow_prng) != sizeof(protected_buffer)) {
       return CRYPT_ERROR_READPRNG;
    }
@@ -257,13 +257,13 @@ static int s_ecc_issue116(void)
    unsigned long siglen;
    unsigned char hash[20];
    unsigned char sig[128];
-   ltc_ecc_sig_opts sig_opts = { .type = LTC_ECCSIG_RFC7518, .prng = &yarrow_prng, .wprng = find_prng("yarrow") };
+   ltc_ecc_sig_opts sig_opts = { .type = LTC_ECCSIG_RFC7518, .prng = &yarrow_prng };
    int (*saved_mul2add)(const ecc_point *A, void *kA, const ecc_point *B, void *kB, ecc_point *C, const void *ma, const void *modulus);
 
    XMEMSET(hash, 0, sizeof(hash));
 
    DO(ecc_find_curve("SECP256R1", &dp));
-   DO(ecc_make_key_ex(&yarrow_prng, find_prng("yarrow"), &key, dp));
+   DO(ecc_make_key_v2(&yarrow_prng, dp, &key));
 
    siglen = sizeof(sig);
    DO(ecc_sign_hash_v2(hash, sizeof(hash), sig, &siglen, &sig_opts, &key));
@@ -867,25 +867,20 @@ done:
 
 static int s_ecc_old_api(void)
 {
+   const ltc_ecc_curve* dp;
    unsigned char buf[4][4096], ch;
    unsigned long x, y, z, s;
    int           stat, stat2;
    ecc_key usera, userb, pubKey, privKey;
    ltc_ecc_sig_opts sig_opts = {
-                                .prng = &yarrow_prng,
-                                .wprng = find_prng ("yarrow")
+                                .prng = &yarrow_prng
    };
-   int low, high;
 
-   ecc_sizes(&low, &high);
-   if (low < 14 || high < 14 || low > 100 || high > 100 || high < low) return CRYPT_FAIL_TESTVECTOR;
-
-   for (s = 0; s < LTC_ARRAY_SIZE(sizes); s++) {
+   for (s = 0; s < LTC_ARRAY_SIZE(default_curves); s++) {
       /* make up two keys */
-      DO(ecc_make_key (&yarrow_prng, find_prng ("yarrow"), sizes[s], &usera));
-      DO(ecc_make_key (&yarrow_prng, find_prng ("yarrow"), sizes[s], &userb));
-      if (ecc_get_size(&usera) != (int)sizes[s]) return CRYPT_FAIL_TESTVECTOR;
-      if (ecc_get_size(&userb) != (int)sizes[s]) return CRYPT_FAIL_TESTVECTOR;
+      DO(ecc_find_curve(default_curves[s], &dp));
+      DO(ecc_make_key_v2(&yarrow_prng, dp, &usera));
+      DO(ecc_make_key_v2(&yarrow_prng, dp, &userb));
 
       /* make the shared secret */
       x = sizeof(buf[0]);
@@ -941,7 +936,7 @@ static int s_ecc_old_api(void)
       ecc_free (&userb);
 
       /* test encrypt_key */
-      DO(ecc_make_key (&yarrow_prng, find_prng ("yarrow"), sizes[s], &usera));
+      DO(ecc_make_key_v2(&yarrow_prng, dp, &usera));
 
       /* export key */
       x = sizeof(buf[0]);
@@ -955,7 +950,7 @@ static int s_ecc_old_api(void)
          buf[0][ch] = ch;
       }
       y = sizeof (buf[1]);
-      DO(ecc_encrypt_key (buf[0], 32, buf[1], &y, &yarrow_prng, find_prng ("yarrow"), find_hash ("sha256"), &pubKey));
+      DO(ecc_encrypt_key_v2 (buf[0], 32, buf[1], &y, &yarrow_prng, find_hash ("sha256"), &pubKey));
       zeromem (buf[0], sizeof (buf[0]));
       x = sizeof (buf[0]);
       DO(ecc_decrypt_key (buf[1], y, buf[0], &x, &privKey));
@@ -1045,15 +1040,14 @@ static int s_ecc_new_api(void)
    };
    ltc_ecc_sig_opts sig_opts = {
                                 .type = LTC_ECCSIG_ANSIX962,
-                                .prng = &yarrow_prng,
-                                .wprng = find_prng ("yarrow")
+                                .prng = &yarrow_prng
    };
    XMEMSET(data16, 0xd1, sizeof(data16));
 
    for (i = 0; i < (int)LTC_ARRAY_SIZE(curvenames); i++) {
       DO(ecc_find_curve(curvenames[i], &dp));
       /* make new key */
-      DO(ecc_make_key_ex(&yarrow_prng, find_prng ("yarrow"), &key, dp));
+      DO(ecc_make_key_v2(&yarrow_prng, dp, &key));
       len = sizeof(buf);
       DO(ecc_export(buf, &len, PK_PRIVATE, &key));
       DO(ecc_import_ex(buf, len, &privkey, dp));
@@ -1069,8 +1063,7 @@ static int s_ecc_new_api(void)
       ecc_free(&pubkey);
 
       /* generate new key */
-      DO(ecc_set_curve(dp, &key));
-      DO(ecc_generate_key(&yarrow_prng, find_prng ("yarrow"), &key));
+      DO(ecc_make_key_v2(&yarrow_prng, dp, &key));
       len = sizeof(buf);
       DO(ecc_get_key(buf, &len, PK_PRIVATE, &key));
       ecc_free(&key);
@@ -1137,7 +1130,7 @@ static int s_ecc_new_api(void)
 
       /* test encryption */
       len = sizeof(buf);
-      DO(ecc_encrypt_key(data16, 16, buf, &len, &yarrow_prng, find_prng("yarrow"), find_hash("sha256"), &pubkey));
+      DO(ecc_encrypt_key_v2(data16, 16, buf, &len, &yarrow_prng, find_hash("sha256"), &pubkey));
       zeromem(data16, 16);
       len16 = 16;
       DO(ecc_decrypt_key(buf, len, data16, &len16, &privkey));
@@ -1488,8 +1481,7 @@ static int s_ecc_rfc6979(void)
    unsigned long pklen, hashlen, curvelen, inputlen, siglen, shouldlen, shouldlen2;
    ltc_ecc_sig_opts sig_opts = {
                                 .type = LTC_ECCSIG_RFC7518,
-                                .prng = &yarrow_prng,
-                                .wprng = find_prng ("yarrow")
+                                .prng = &yarrow_prng
    };
    for (t = 0; tests[t].curve; ++t) {
       curvelen = XSTRLEN(tests[t].curve);
@@ -2425,13 +2417,12 @@ static int s_ecc_test_ethereum(void)
    unsigned char data16[16] = { 0xd1, 0xd1, 0xd1, 0xd1, 0xd1, 0xd1, 0xd1, 0xd1, 0xd1, 0xd1, 0xd1, 0xd1, 0xd1, 0xd1, 0xd1, 0xd1 };
    ltc_ecc_sig_opts sig_opts = {
                                 .type = LTC_ECCSIG_ETH27,
-                                .prng = &yarrow_prng,
-                                .wprng = find_prng ("yarrow"),
+                                .prng = &yarrow_prng
    };
 
    DO(ecc_find_curve("SECP256K1", &dp));
 
-   DO(ecc_make_key_ex(&yarrow_prng, find_prng ("yarrow"), &key, dp));
+   DO(ecc_make_key_v2(&yarrow_prng, dp, &key));
 
    /* test Ethereum signature */
    len = sizeof(buf);
@@ -2485,7 +2476,6 @@ static int s_ecc_test_recovery(void)
    };
    ltc_ecc_sig_opts sig_opts = {
                                 .prng = &yarrow_prng,
-                                .wprng = find_prng ("yarrow"),
                                 .enable_recovery_id = 1,
    };
 
@@ -2520,8 +2510,7 @@ static int s_ecc_test_recovery(void)
       DO(ecc_find_curve(curvenames[i], &dp));
 
       /* generate new key */
-      DO(ecc_set_curve(dp, &key));
-      DO(ecc_generate_key(&yarrow_prng, find_prng ("yarrow"), &key));
+      DO(ecc_make_key_v2(&yarrow_prng, dp, &key));
 
       /* export private key */
       len = sizeof(buf);
