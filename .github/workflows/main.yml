@@ -20,6 +20,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+# let's hope Github never changes the working directory of an action ...
+# if an error like "fatal: detected dubious ownership in repository at"
+# shows up again, you're the lucky one to update the path then...
+env:
+  GIT_CONFIG_COUNT: 1
+  GIT_CONFIG_KEY_0: safe.directory
+  GIT_CONFIG_VALUE_0: /__w/libtomcrypt/libtomcrypt
+
 jobs:
   Docs:
     runs-on: ubuntu-24.04
