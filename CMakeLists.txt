@@ -79,7 +79,6 @@ else()
         -Wcast-align
         -Wstrict-prototypes
         -Wpointer-arith
-        -Wsystem-headers
     )
     set(CMAKE_C_FLAGS_DEBUG "-g3")
     if(LTC_CFLAGS MATCHES "-DARGTYPE")
