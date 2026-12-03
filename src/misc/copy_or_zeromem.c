@@ -7,6 +7,12 @@
    Either copy or zero a block of memory in constant time, Steffen Jaeckel
 */
 
+#if !defined(__STRICT_ANSI__) && (defined(__GNUC__) || defined(__clang__)) && !defined(LTC_NO_ASM)
+#define LTC_VALUE_BARRIER(type, x) __asm__ ("" : "+r" (x))
+#else
+#define LTC_VALUE_BARRIER(type, x) do { volatile type ltc_vb_ = (x); (x) = ltc_vb_; } while (0)
+#endif
+
 /**
    Either copy or zero a block of memory in constant time
    @param src    The source where to read from
@@ -29,8 +35,10 @@ void copy_or_zeromem(const unsigned char* src, unsigned char* dest, unsigned lon
    if (coz != 0) coz = 1;
    y = 0;
    mask *= 1 - coz; /* mask = ( coz ? 0 : 0xff ) */
+   LTC_VALUE_BARRIER(unsigned char, mask);
 #ifdef LTC_FAST
    fastMask *= 1 - coz;
+   LTC_VALUE_BARRIER(LTC_FAST_TYPE, fastMask);
    if (len & ~15) {
       for (; y < (len & ~15); y += 16) {
         for (z = 0; z < 16; z += sizeof(LTC_FAST_TYPE)) {
@@ -49,3 +57,5 @@ void copy_or_zeromem(const unsigned char* src, unsigned char* dest, unsigned lon
    mask = 0;
 #endif
 }
+
+#undef LTC_VALUE_BARRIER
