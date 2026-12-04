@@ -9,6 +9,59 @@
 */
 
 #ifdef LTC_MRSA
+static LTC_INLINE int s_rsa_blind(const rsa_key *key, void *m, void **prnd, void **prndi)
+{
+#ifdef LTC_RSA_BLINDING
+   /* do blinding */
+   int err;
+   if (*prnd == NULL) {
+      if ((err = ltc_mp_init_multi(prnd, prndi, NULL)) != CRYPT_OK){
+         return err;
+      }
+      if ((err = ltc_mp_rand(*prnd, ltc_mp_get_digit_count(key->N))) != CRYPT_OK) {
+             goto LBL_ERR;
+      }
+
+      /* rndi = 1/rnd mod N */
+      if ((err = ltc_mp_invmod(*prnd, key->N, *prndi)) != CRYPT_OK) {
+             goto LBL_ERR;
+      }
+
+      /* rnd = rnd^e */
+      if ((err = ltc_mp_exptmod(*prnd, key->e, key->N, *prnd)) != CRYPT_OK) {
+             goto LBL_ERR;
+      }
+   }
+
+   /* tmp = tmp*rnd mod N */
+   if ((err = ltc_mp_mulmod(m, *prnd, key->N, m)) != CRYPT_OK) {
+          goto LBL_ERR;
+   }
+   return CRYPT_OK;
+LBL_ERR:
+   ltc_mp_cleanup_multi(prndi, prnd, NULL);
+   return err;
+#else
+   LTC_UNUSED_PARAM(key);
+   LTC_UNUSED_PARAM(m);
+   LTC_UNUSED_PARAM(prnd);
+   LTC_UNUSED_PARAM(prndi);
+   return CRYPT_OK;
+#endif
+}
+
+static LTC_INLINE int s_rsa_unblind(const rsa_key *key, void *m, void *rndi)
+{
+#ifdef LTC_RSA_BLINDING
+   /* unblind */
+   return ltc_mp_mulmod(m, rndi, key->N, m);
+#else
+   LTC_UNUSED_PARAM(key);
+   LTC_UNUSED_PARAM(m);
+   LTC_UNUSED_PARAM(rndi);
+   return CRYPT_OK;
+#endif
+}
 
 /**
    Compute an RSA modular exponentiation
@@ -25,9 +78,7 @@ int rsa_exptmod(const unsigned char *in,  unsigned long inlen,
                 const rsa_key *key)
 {
    void        *tmp, *tmpa, *tmpb;
-   #ifdef LTC_RSA_BLINDING
-   void        *rnd, *rndi /* inverse of rnd */;
-   #endif
+   void        *rnd = NULL, *rndi = NULL; /* inverse of rnd */
    unsigned long x;
    int           err, has_crt_parameters;
 
@@ -47,11 +98,7 @@ int rsa_exptmod(const unsigned char *in,  unsigned long inlen,
    }
 
    /* init and copy into tmp */
-   if ((err = ltc_mp_init_multi(&tmp, &tmpa, &tmpb,
-#ifdef LTC_RSA_BLINDING
-                                               &rnd, &rndi,
-#endif /* LTC_RSA_BLINDING */
-                                                           NULL)) != CRYPT_OK)
+   if ((err = ltc_mp_init_multi(&tmp, &tmpa, &tmpb, NULL)) != CRYPT_OK)
         { return err; }
    if ((err = ltc_mp_read_unsigned_bin(tmp, in, (int)inlen)) != CRYPT_OK)
         { goto error; }
@@ -65,31 +112,7 @@ int rsa_exptmod(const unsigned char *in,  unsigned long inlen,
 
    /* are we using the private exponent and is the key optimized? */
    if (which == PK_PRIVATE) {
-      #ifdef LTC_RSA_BLINDING
-      /* do blinding */
-      err = ltc_mp_rand(rnd, ltc_mp_get_digit_count(key->N));
-      if (err != CRYPT_OK) {
-             goto error;
-      }
-
-      /* rndi = 1/rnd mod N */
-      err = ltc_mp_invmod(rnd, key->N, rndi);
-      if (err != CRYPT_OK) {
-             goto error;
-      }
-
-      /* rnd = rnd^e */
-      err = ltc_mp_exptmod(rnd, key->e, key->N, rnd);
-      if (err != CRYPT_OK) {
-             goto error;
-      }
-
-      /* tmp = tmp*rnd mod N */
-      err = ltc_mp_mulmod(tmp, rnd, key->N, tmp);
-      if (err != CRYPT_OK) {
-             goto error;
-      }
-      #endif /* LTC_RSA_BLINDING */
+      if ((err = s_rsa_blind(key, tmp, &rnd, &rndi)) != CRYPT_OK)                                       { goto error; }
 
       has_crt_parameters = (key->p != NULL) && (ltc_mp_get_digit_count(key->p) != 0) &&
                               (key->q != NULL) && (ltc_mp_get_digit_count(key->q) != 0) &&
@@ -119,13 +142,7 @@ int rsa_exptmod(const unsigned char *in,  unsigned long inlen,
          if ((err = ltc_mp_add(tmp, tmpb, tmp)) != CRYPT_OK)                                            { goto error; }
       }
 
-      #ifdef LTC_RSA_BLINDING
-      /* unblind */
-      err = ltc_mp_mulmod(tmp, rndi, key->N, tmp);
-      if (err != CRYPT_OK) {
-             goto error;
-      }
-      #endif
+      if ((err = s_rsa_unblind(key, tmp, rndi)) != CRYPT_OK) { goto error; }
 
       #ifdef LTC_RSA_CRT_HARDENING
       if (has_crt_parameters) {
@@ -136,7 +153,7 @@ int rsa_exptmod(const unsigned char *in,  unsigned long inlen,
       #endif
    } else {
       /* exptmod it */
-      if ((err = ltc_mp_exptmod(tmp, key->e, key->N, tmp)) != CRYPT_OK)                                { goto error; }
+      if ((err = ltc_mp_exptmod(tmp, key->e, key->N, tmp)) != CRYPT_OK)                                 { goto error; }
    }
 
    /* read it back */
@@ -161,11 +178,7 @@ int rsa_exptmod(const unsigned char *in,  unsigned long inlen,
    /* clean up and return */
    err = CRYPT_OK;
 error:
-   ltc_mp_deinit_multi(
-#ifdef LTC_RSA_BLINDING
-                  rndi, rnd,
-#endif /* LTC_RSA_BLINDING */
-                             tmpb, tmpa, tmp, NULL);
+   ltc_mp_deinit_multi(tmpb, tmpa, tmp, rndi, rnd, NULL);
    return err;
 }
 
