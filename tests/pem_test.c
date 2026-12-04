@@ -70,7 +70,7 @@ static int s_authorized_key_expect_cb(ltc_pka_key *k, const char *comment, void 
 static int s_test_authorized_keys_no_eol(void)
 {
    /* chopping runs before the algorithm is matched, so these fail regardless of the PKAs compiled in */
-   static const struct {
+   const struct {
       const char   *in;
       unsigned long inlen;
    } malformed[] = {
@@ -94,10 +94,10 @@ static int s_test_authorized_keys_no_eol(void)
 #ifdef LTC_CURVE25519
    {
       /* a valid entry must parse identically with and without the trailing newline, comment included */
-      static const char ed25519[] = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL0XsiFcRDp6Hpsoak8OdiiBMJhM2UKszNTxoGS7dJ++ This is a test key!";
-      static const char ed25519_eol[] = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL0XsiFcRDp6Hpsoak8OdiiBMJhM2UKszNTxoGS7dJ++ This is a test key!\n";
-      static const char ed25519_no_comment[] = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL0XsiFcRDp6Hpsoak8OdiiBMJhM2UKszNTxoGS7dJ++";
-      static const char ed25519_twice[] =
+      const char ed25519[] = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL0XsiFcRDp6Hpsoak8OdiiBMJhM2UKszNTxoGS7dJ++ This is a test key!";
+      const char ed25519_eol[] = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL0XsiFcRDp6Hpsoak8OdiiBMJhM2UKszNTxoGS7dJ++ This is a test key!\n";
+      const char ed25519_no_comment[] = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL0XsiFcRDp6Hpsoak8OdiiBMJhM2UKszNTxoGS7dJ++";
+      const char ed25519_twice[] =
          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL0XsiFcRDp6Hpsoak8OdiiBMJhM2UKszNTxoGS7dJ++ This is a test key!\n"
          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL0XsiFcRDp6Hpsoak8OdiiBMJhM2UKszNTxoGS7dJ++ This is a test key!";
 

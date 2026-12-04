@@ -50,7 +50,6 @@ typedef void (*dir_cleanup_cb)(void* ctx);
 int test_process_dir(const char *path, void *ctx, dir_iter_cb iter, dir_fiter_cb fiter, dir_cleanup_cb cleanup, const char *test);
 #endif
 
-int ltc_test_nop(void);
 int nop_test(void);
 #define LTC_NOP_TEST(n) int n(void) { return CRYPT_NOP; }
 

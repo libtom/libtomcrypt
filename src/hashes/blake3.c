@@ -349,7 +349,7 @@ int blake3_test(void)
       },
    };
 
-   static const unsigned char test_key[32] = "whats the Elvish word for friend";
+   static const unsigned char test_key[33] = "whats the Elvish word for friend";
    static const char test_context[] = "BLAKE3 2019-12-27 16:29:52 test vectors context";
    unsigned char input[1025], tmp[32];
    hash_state md;
