@@ -283,9 +283,9 @@ SEQUENCE(3 elem)
 static void der_set_test(void)
 {
    ltc_asn1_list list[10];
-   static const unsigned char oct_str[] = { 1, 2, 3, 4 };
-   static const unsigned char bin_str[] = { 1, 0, 0, 1 };
-   static const unsigned long int_val   = 12345678UL;
+   const unsigned char oct_str[] = { 1, 2, 3, 4 };
+   const unsigned char bin_str[] = { 1, 0, 0, 1 };
+   const unsigned long int_val   = 12345678UL;
 
    char strs[10][10];
    unsigned char outbuf[128];
@@ -360,7 +360,7 @@ static void der_set_test(void)
 
 static void s_der_oid_test(void)
 {
-   static const unsigned char oid_x690_8_19_5_example[] = { 0x06, 0x03, 0x88, 0x37, 0x03 };
+   const unsigned char oid_x690_8_19_5_example[] = { 0x06, 0x03, 0x88, 0x37, 0x03 };
    unsigned long len, oid[3];
    unsigned char buf[64];
 
@@ -412,16 +412,16 @@ static void s_der_oid_test(void)
 */
 static void der_flexi_test(void)
 {
-   static const char printable_str[]    = "printable";
-   static const char set1_str[]         = "333";
-   static const char set2_str[]         = "222";
-   static const char ia5_str[]          = "ia5";
-   static const unsigned long int_val   = 12345678UL;
-   static const ltc_utctime   utctime   = { 91, 5, 6, 16, 45, 40, 1, 7, 0 };
-   static const ltc_generalizedtime gtime = { 2017, 03, 21, 10, 21, 12, 421, 1, 2, 0 };
-   static const unsigned char oct_str[] = { 1, 2, 3, 4 };
-   static const unsigned char bit_str[] = { 1, 0, 0, 1 };
-   static const unsigned long oid_str[] = { 1, 2, 840, 113549 };
+   const char printable_str[]    = "printable";
+   const char set1_str[]         = "333";
+   const char set2_str[]         = "222";
+   const char ia5_str[]          = "ia5";
+   const unsigned long int_val   = 12345678UL;
+   const ltc_utctime   utctime   = { 91, 5, 6, 16, 45, 40, 1, 7, 0 };
+   const ltc_generalizedtime gtime = { 2017, 03, 21, 10, 21, 12, 421, 1, 2, 0 };
+   const unsigned char oct_str[] = { 1, 2, 3, 4 };
+   const unsigned char bit_str[] = { 1, 0, 0, 1 };
+   const unsigned long oid_str[] = { 1, 2, 840, 113549 };
 
    unsigned char encode_buf[192];
    unsigned long encode_buf_len, decode_len;
@@ -1059,7 +1059,7 @@ static int s_der_decode_sequence_flexi_always_OK(const void *in, unsigned long i
 static void s_der_utf8_continuation_lead_test(void)
 {
    unsigned char encoded[] = { 0x0c, 0x02, 0x80, 0x80 };
-   static const unsigned char issue_507_utf8[] = { 0x0c, 0x02, 0xbf, 0xbf };
+   const unsigned char issue_507_utf8[] = { 0x0c, 0x02, 0xbf, 0xbf };
    wchar_t decoded[2];
    unsigned long outlen;
    unsigned int lead;
@@ -1082,10 +1082,10 @@ static void s_der_utf8_continuation_lead_test(void)
 static void s_der_flexi_reencoded_length_test(void)
 {
    /* UTCTime with and without seconds, each followed by a NULL */
-   static const unsigned char utctime[]       = { 0x17, 0x0d, '2', '6', '0', '1', '0', '1', '0', '0', '0', '0', '0', '0', 'Z', 0x05, 0x00 };
-   static const unsigned char utctime_no_ss[] = { 0x17, 0x0b, '2', '6', '0', '1', '0', '1', '0', '0', '0', '0', 'Z', 0x05, 0x00 };
+   const unsigned char utctime[]       = { 0x17, 0x0d, '2', '6', '0', '1', '0', '1', '0', '0', '0', '0', '0', '0', 'Z', 0x05, 0x00 };
+   const unsigned char utctime_no_ss[] = { 0x17, 0x0b, '2', '6', '0', '1', '0', '1', '0', '0', '0', '0', 'Z', 0x05, 0x00 };
    /* SEQUENCE { UTF8String } where U+0000 is encoded twice in the overlong form c0 80 */
-   static const unsigned char utf8_overlong[] = { 0x30, 0x08, 0x0c, 0x06, 0xc0, 0x80, 0xc0, 0x80, 0x05, 0x00 };
+   const unsigned char utf8_overlong[] = { 0x30, 0x08, 0x0c, 0x06, 0xc0, 0x80, 0xc0, 0x80, 0x05, 0x00 };
    ltc_asn1_list *l;
    unsigned long len;
 
@@ -1104,25 +1104,25 @@ static void s_der_flexi_reencoded_length_test(void)
 
 static void s_der_regression_test(void)
 {
-   static const unsigned char s_broken_sequence[] = {
+   const unsigned char s_broken_sequence[] = {
      0x30,0x41,0x02,0x84,0x7f,0xff,0xff,0xff,0x1e,0x41,0xb4,0x79,0xad,0x57,0x69,
      0x05,0xb9,0x60,0xfe,0x14,0xea,0xdb,0x91,0xb0,0xcc,0xf3,0x48,0x43,0xda,0xb9,
      0x16,0x17,0x3b,0xb8,0xc9,0xcd,0x02,0x1d,0x00,0xad,0xe6,0x59,0x88,0xd2,0x37,
      0xd3,0x0f,0x9e,0xf4,0x1d,0xd4,0x24,0xa4,0xe1,0xc8,0xf1,0x69,0x67,0xcf,0x33,
      0x65,0x81,0x3f,0xe8,0x78,0x62,0x36
    };
-   static const unsigned char s_addtl_bytes[] = {
+   const unsigned char s_addtl_bytes[] = {
      0x30,0x45,0x02,0x21,0x00,0xb7,0xba,0xba,0xe9,0x33,0x2b,0x54,0xb8,0xa3,0xa0,0x5b,0x70,0x04,0x57,
      0x98,0x21,0xa8,0x87,0xa1,0xb2,0x14,0x65,0xf7,0xdb,0x8a,0x3d,0x49,0x1b,0x39,0xfd,0x2c,0x3f,0x02,
      0x20,0x74,0x72,0x91,0xdd,0x2f,0x3f,0x44,0xaf,0x7a,0xce,0x68,0xea,0x33,0x43,0x1d,0x6f,0x94,0xe4,
      0x18,0xc1,0x06,0xa6,0xe7,0x62,0x85,0xcd,0x59,0xf4,0x32,0x60,0xec,0xce,0x00,0x00
    };
-   static const unsigned char issue_507[] = "\x30\x04"           /* Start DER-sequence of length 4 */
+   const unsigned char issue_507[] = "\x30\x04"           /* Start DER-sequence of length 4 */
                                             "\x0c\x02\xbf\xbf"   /* Start UTF8 string of actual length 2 and evaluated length 3 */
                                             "\xaa"               /* One byte padding */
                                             "\x04\x82\xff\xff";  /* Start OCTET sequence of length 0xffff */
                                                                  /* (this will include the adjacent data into the decoded certificate) */
-   static const unsigned char utf8_length[] = "\x0c\x02\x61\x61\x61";
+   const unsigned char utf8_length[] = "\x0c\x02\x61\x61\x61";
    wchar_t wtmp[4];
    unsigned long len, outlen;
    void *x, *y;
@@ -1158,26 +1158,26 @@ static void der_toolong_test(void)
    ltc_asn1_list *list;
    unsigned long len, oid[16];
    unsigned char buf5[5], buf12[12], buf32[32];
-   static const unsigned char invalid1[] = {
+   const unsigned char invalid1[] = {
          0x30,0x19, /* SEQUENCE len=25 bytes */
               0x30,0x0a, /* SEQUENCE len=10 bytes (which is wrong, should be 9) */
                    0x04,0x05, /* OCTET STRING len=5 */ 0x2b,0x0e,0x03,0x02,0x1a,
                    0x05,0x00, /* NULL */
               0x04,0x0c, /* OCTET STRING len=12 */ 0xf7,0xff,0x9e,0x8b,0x7b,0xb2,0xe0,0x9b,0x70,0x93,0x5a,0x5d,
    };
-   static const unsigned char invalid2[] = {
+   const unsigned char invalid2[] = {
          0x30,0x0d, /* SEQUENCE len=13 bytes*/
               0x02,0x05, /* INTEGER len=5 */ 0x00,0xb7,0xba,0xba,0xe9,
               0x02,0x04, /* INTEGER len=4 */ 0x74,0x72,0x91,0xdd,
          0x00,0x00 /* garbage after the sequence, der_decode_sequence_flexi should ignore this */
    };
-   static const unsigned char invalid3[] = {
+   const unsigned char invalid3[] = {
          0x30,0x0f, /* SEQUENCE len=15 bytes*/
               0x02,0x05, /* INTEGER len=5 */ 0x00,0xb7,0xba,0xba,0xe9,
               0x02,0x04, /* INTEGER len=4 */ 0x74,0x72,0x91,0xdd,
               0x00,0x00  /* garbage inside the sequence */
    };
-   static const unsigned char invalid4[] = {
+   const unsigned char invalid4[] = {
          0x30, 0x30,
                0x30, 0x0d,
                      0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01,
@@ -1186,7 +1186,7 @@ static void der_toolong_test(void)
                            0x20, 0xa6, 0xec, 0x11, 0x3d, 0x68, 0x22, 0x99, 0x55, 0x0d, 0x7a, 0x6e, 0x0f, 0x34, 0x5e, 0x25
 
    };
-   static const unsigned char invalid5[] = {
+   const unsigned char invalid5[] = {
           0x30, 0x31,
                 0x30, 0x0e,
                       0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01,
@@ -1195,7 +1195,7 @@ static void der_toolong_test(void)
                             0x20, 0xa6, 0xec, 0x11, 0x3d,0x68, 0x22, 0x99, 0x55, 0x0d, 0x7a, 0x6e, 0x0f,0x34, 0x5e, 0x25
 
    };
-   static const unsigned char invalid6[] = {
+   const unsigned char invalid6[] = {
           0x30, 0x31,
                 0x30, 0x0c,
                       0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01,
@@ -1357,7 +1357,7 @@ static void s_der_pbes_iteration_limit(void)
 {
    /* PBES2 EncryptedPrivateKeyInfo (PBKDF2-HMAC-SHA1 + des-ede3-cbc), password "test".
     * The ciphertext decrypts to a minimal Ed25519 PrivateKeyInfo. iterationCount = 2048 (< cap) */
-   static const unsigned char under_cap[] = {
+   const unsigned char under_cap[] = {
       0x30, 0x5C,                                                       /* EncryptedPrivateKeyInfo */
       0x30, 0x40,                                                       /* AlgorithmIdentifier */
       0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x05, 0x0D, /* OID PBES2 */
@@ -1375,7 +1375,7 @@ static void s_der_pbes_iteration_limit(void)
       0xDF, 0x35, 0xAC, 0x2F, 0xDE, 0xFD, 0x3F, 0x81, 0x95, 0x18, 0x72, 0x78
    };
    /* same ciphertext, but iterationCount = 100000000 (> cap) */
-   static const unsigned char over_cap[] = {
+   const unsigned char over_cap[] = {
       0x30, 0x5E,                                                       /* EncryptedPrivateKeyInfo */
       0x30, 0x42,                                                       /* AlgorithmIdentifier */
       0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x05, 0x0D, /* OID PBES2 */
@@ -1436,32 +1436,32 @@ int der_test(void)
    unsigned char buf[3][2048];
    void *a, *b, *c, *d, *e, *f, *g;
 
-   static const unsigned char rsa_oid_der[] = { 0x06, 0x06, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d };
-   static const unsigned long rsa_oid[]     = { 1, 2, 840, 113549 };
+   const unsigned char rsa_oid_der[] = { 0x06, 0x06, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d };
+   const unsigned long rsa_oid[]     = { 1, 2, 840, 113549 };
 
-   static const unsigned char rsa_ia5[]     = "test1@rsa.com";
-   static const unsigned char rsa_ia5_der[] = { 0x16, 0x0d, 0x74, 0x65, 0x73, 0x74, 0x31,
+   const unsigned char rsa_ia5[]     = "test1@rsa.com";
+   const unsigned char rsa_ia5_der[] = { 0x16, 0x0d, 0x74, 0x65, 0x73, 0x74, 0x31,
                                                 0x40, 0x72, 0x73, 0x61, 0x2e, 0x63, 0x6f, 0x6d };
    unsigned long rsa_ia5_len = XSTRLEN((char*)rsa_ia5);
 
-   static const unsigned char rsa_printable[] = "Test User 1";
-   static const unsigned char rsa_printable_der[] = { 0x13, 0x0b, 0x54, 0x65, 0x73, 0x74, 0x20, 0x55,
+   const unsigned char rsa_printable[] = "Test User 1";
+   const unsigned char rsa_printable_der[] = { 0x13, 0x0b, 0x54, 0x65, 0x73, 0x74, 0x20, 0x55,
                                                       0x73, 0x65, 0x72, 0x20, 0x31 };
    unsigned long rsa_printable_len = XSTRLEN((char*)rsa_printable);
 
-   static const ltc_utctime   rsa_time1 = { 91, 5, 6, 16, 45, 40, 1, 7, 0 };
-   static const ltc_utctime   rsa_time2 = { 91, 5, 6, 23, 45, 40, 0, 0, 0 };
+   const ltc_utctime   rsa_time1 = { 91, 5, 6, 16, 45, 40, 1, 7, 0 };
+   const ltc_utctime   rsa_time2 = { 91, 5, 6, 23, 45, 40, 0, 0, 0 };
    ltc_utctime                tmp_time;
 
-   static const unsigned char rsa_time1_der[] = { 0x17, 0x11, 0x39, 0x31, 0x30, 0x35, 0x30, 0x36, 0x31, 0x36, 0x34, 0x35, 0x34, 0x30, 0x2D, 0x30, 0x37, 0x30, 0x30 };
-   static const unsigned char rsa_time2_der[] = { 0x17, 0x0d, 0x39, 0x31, 0x30, 0x35, 0x30, 0x36, 0x32, 0x33, 0x34, 0x35, 0x34, 0x30, 0x5a };
+   const unsigned char rsa_time1_der[] = { 0x17, 0x11, 0x39, 0x31, 0x30, 0x35, 0x30, 0x36, 0x31, 0x36, 0x34, 0x35, 0x34, 0x30, 0x2D, 0x30, 0x37, 0x30, 0x30 };
+   const unsigned char rsa_time2_der[] = { 0x17, 0x0d, 0x39, 0x31, 0x30, 0x35, 0x30, 0x36, 0x32, 0x33, 0x34, 0x35, 0x34, 0x30, 0x5a };
 
-   static const wchar_t utf8_1[]           = { 0x0041, 0x2262, 0x0391, 0x002E };
-   static const unsigned char utf8_1_der[] = { 0x0C, 0x07, 0x41, 0xE2, 0x89, 0xA2, 0xCE, 0x91, 0x2E };
-   static const wchar_t utf8_2[]           = { 0xD55C, 0xAD6D, 0xC5B4 };
-   static const unsigned char utf8_2_der[] = { 0x0C, 0x09, 0xED, 0x95, 0x9C, 0xEA, 0xB5, 0xAD, 0xEC, 0x96, 0xB4 };
-   static const wchar_t utf8_3[]           = { 0x05E9, 0x05DC, 0x05D5, 0x05DD };
-   static const unsigned char utf8_3_der[] = { 0x0C, 0x08, 0xD7, 0xA9, 0xD7, 0x9C, 0xD7, 0x95, 0xD7, 0x9D };
+   const wchar_t utf8_1[]           = { 0x0041, 0x2262, 0x0391, 0x002E };
+   const unsigned char utf8_1_der[] = { 0x0C, 0x07, 0x41, 0xE2, 0x89, 0xA2, 0xCE, 0x91, 0x2E };
+   const wchar_t utf8_2[]           = { 0xD55C, 0xAD6D, 0xC5B4 };
+   const unsigned char utf8_2_der[] = { 0x0C, 0x09, 0xED, 0x95, 0x9C, 0xEA, 0xB5, 0xAD, 0xEC, 0x96, 0xB4 };
+   const wchar_t utf8_3[]           = { 0x05E9, 0x05DC, 0x05D5, 0x05DD };
+   const unsigned char utf8_3_der[] = { 0x0C, 0x08, 0xD7, 0xA9, 0xD7, 0x9C, 0xD7, 0x95, 0xD7, 0x9D };
 
    unsigned char utf8_buf[32];
    wchar_t utf8_out[32];
@@ -1604,7 +1604,7 @@ int der_test(void)
 
 /* Wycheproof ecdh_brainpoolP224r1_test.json tcId=787 - reject SPKI whose BIT STRING "unused bits" byte is 0x80 (>7) */
    {
-      static const unsigned char bad_bs[] = {
+      const unsigned char bad_bs[] = {
          /* outer SPKI; the BIT STRING starts at offset 24: 03 3a  80  04 d7 ba ...   -- unused-bits = 0x80 */
          0x30, 0x52, 0x30, 0x14, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x09, 0x2b, 0x24, 0x03, 0x03, 0x02,
          0x08, 0x01, 0x01, 0x05, 0x03, 0x3a, 0x80, 0x04, 0xd7, 0xba, 0x2d, 0xf5, 0x81, 0xb4, 0x54, 0xd8, 0x3c, 0x6b, 0xb8, 0x65,
