@@ -77,7 +77,7 @@ int rsa_exptmod(const unsigned char *in,  unsigned long inlen,
                       unsigned char *out, unsigned long *outlen, int which,
                 const rsa_key *key)
 {
-   void        *tmp, *tmpa, *tmpb;
+   void        *tmp, *tmpa, *tmpb, *m_copy = NULL;
    void        *rnd = NULL, *rndi = NULL; /* inverse of rnd */
    unsigned long x;
    int           err, has_crt_parameters;
@@ -112,6 +112,9 @@ int rsa_exptmod(const unsigned char *in,  unsigned long inlen,
 
    /* are we using the private exponent and is the key optimized? */
    if (which == PK_PRIVATE) {
+#ifdef LTC_RSA_CRT_HARDENING
+      if ((err = ltc_mp_init_copy(&m_copy, tmp)) != CRYPT_OK)                                           { goto error; }
+#endif
       if ((err = s_rsa_blind(key, tmp, &rnd, &rndi)) != CRYPT_OK)                                       { goto error; }
 
       has_crt_parameters = (key->p != NULL) && (ltc_mp_get_digit_count(key->p) != 0) &&
@@ -140,17 +143,15 @@ int rsa_exptmod(const unsigned char *in,  unsigned long inlen,
          /* tmp = tmpb + q * tmp */
          if ((err = ltc_mp_mul(tmp, key->q, tmp)) != CRYPT_OK)                                          { goto error; }
          if ((err = ltc_mp_add(tmp, tmpb, tmp)) != CRYPT_OK)                                            { goto error; }
+
+#ifdef LTC_RSA_CRT_HARDENING
+         if ((err = ltc_mp_exptmod(tmp, key->e, key->N, tmpa)) != CRYPT_OK)                             { goto error; }
+         if ((err = s_rsa_blind(key, m_copy, &rnd, NULL)) != CRYPT_OK)                                  { goto error; }
+         if (ltc_mp_cmp(tmpa, m_copy) != LTC_MP_EQ)                                  { err = CRYPT_ERROR; goto error; }
+#endif
       }
 
       if ((err = s_rsa_unblind(key, tmp, rndi)) != CRYPT_OK) { goto error; }
-
-      #ifdef LTC_RSA_CRT_HARDENING
-      if (has_crt_parameters) {
-         if ((err = ltc_mp_exptmod(tmp, key->e, key->N, tmpa)) != CRYPT_OK)                              { goto error; }
-         if ((err = ltc_mp_read_unsigned_bin(tmpb, in, (int)inlen)) != CRYPT_OK)                         { goto error; }
-         if (ltc_mp_cmp(tmpa, tmpb) != LTC_MP_EQ)                                     { err = CRYPT_ERROR; goto error; }
-      }
-      #endif
    } else {
       /* exptmod it */
       if ((err = ltc_mp_exptmod(tmp, key->e, key->N, tmp)) != CRYPT_OK)                                 { goto error; }
@@ -178,6 +179,9 @@ int rsa_exptmod(const unsigned char *in,  unsigned long inlen,
    /* clean up and return */
    err = CRYPT_OK;
 error:
+   if (m_copy) {
+      ltc_mp_clear(m_copy);
+   }
    ltc_mp_deinit_multi(tmpb, tmpa, tmp, rndi, rnd, NULL);
    return err;
 }
