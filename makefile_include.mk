@@ -98,7 +98,7 @@ LTC_CFLAGS += -DLTC_NO_ROLC
 else
 LTC_CFLAGS += -Wextra
 # additional warnings
-LTC_CFLAGS += -Wsystem-headers -Wbad-function-cast -Wcast-align
+LTC_CFLAGS += -Wbad-function-cast -Wcast-align
 LTC_CFLAGS += -Wstrict-prototypes -Wpointer-arith
 LTC_CFLAGS += -Wdeclaration-after-statement
 LTC_CFLAGS += -Wwrite-strings

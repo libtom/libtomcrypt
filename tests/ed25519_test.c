@@ -414,7 +414,7 @@ static int s_rfc_8032_7_3_test(void)
 static int s_signature_malleability_test(void)
 {
    /* Wycheproof Ed25519 signature malleability test vectors. */
-   static const struct {
+   const struct {
       int tc_id;
       const char *sig;
    } test_cases[] = {

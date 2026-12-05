@@ -36,7 +36,7 @@ int x448_make_key(prng_state *prng, int wprng, curve448_key *key)
    key->type = PK_PRIVATE;
    key->pka = LTC_PKA_X448;
 
-   return err;
+   return CRYPT_OK;
 }
 
 #endif

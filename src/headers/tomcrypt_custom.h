@@ -45,6 +45,9 @@
 #ifndef XSTRNCPY
 #define XSTRNCPY strncpy
 #endif
+#ifndef XSTRSTR
+#define XSTRSTR  strstr
+#endif
 
 #ifndef XCLOCK
 #define XCLOCK   clock
