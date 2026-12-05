@@ -24,36 +24,28 @@ doxygen/
 doc/crypt.pdf
 doc/refman.pdf
 
-# *nix/windows test executables
+# *nix test executables
 ltc-*
 aesgcm
-aesgcm.exe
 constants
-constants.exe
 crypt
+# but don't ignore /src/misc/crypt
+!/src/misc/crypt
 crypt.exe
 der_print_flexi
-der_print_flexi.exe
 hashsum
-hashsum.exe
 multi
-multi.exe
 openssl-enc
-openssl-enc.exe
 openssh-privkey
-openssh-privkey.exe
 latex-tables
-latex-tables.exe
 sizes
-sizes.exe
 small
-small.exe
 test
-test.exe
 tv_gen
-tv_gen.exe
 timing
-timing.exe
+
+# windows test executables
+*.exe
 
 # Visual Studio special files
 # ignore user specific settings

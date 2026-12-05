@@ -34,7 +34,8 @@ const struct ltc_prng_descriptor sprng_desc =
 */
 int sprng_start(prng_state *prng)
 {
-   LTC_UNUSED_PARAM(prng);
+   LTC_ARGCHK(prng != NULL);
+   prng->desc = sprng_desc;
    return CRYPT_OK;
 }
 

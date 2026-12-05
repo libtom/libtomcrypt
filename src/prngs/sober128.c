@@ -36,6 +36,7 @@ int sober128_start(prng_state *prng)
    prng->ready = 0;
    XMEMSET(&prng->u.sober128.ent, 0, sizeof(prng->u.sober128.ent));
    prng->u.sober128.idx = 0;
+   prng->desc = sober128_desc;
    LTC_MUTEX_INIT(&prng->lock)
    return CRYPT_OK;
 }
