@@ -146,7 +146,7 @@ int rsa_exptmod(const unsigned char *in,  unsigned long inlen,
 
 #ifdef LTC_RSA_CRT_HARDENING
          if ((err = ltc_mp_exptmod(tmp, key->e, key->N, tmpa)) != CRYPT_OK)                             { goto error; }
-         if ((err = s_rsa_blind(key, m_copy, &rnd, NULL)) != CRYPT_OK)                                  { goto error; }
+         if ((err = s_rsa_blind(key, m_copy, &rnd, &rndi)) != CRYPT_OK)                                  { goto error; }
          if (ltc_mp_cmp(tmpa, m_copy) != LTC_MP_EQ)                                  { err = CRYPT_ERROR; goto error; }
 #endif
       }
