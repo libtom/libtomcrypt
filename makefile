@@ -149,7 +149,7 @@ TAB_SOURCES = src/ciphers/aes/aes_tab.c src/ciphers/safer/safer_tab.c src/hashes
 SOURCES = $(filter-out $(AMALGAM_FILTER_OUT),$(OBJECTS:.o=.c))
 pre_gen/tomcrypt_amalgam.c: $(TAB_SOURCES) $(SOURCES)
 	mkdir -p pre_gen
-	printf "/*\n * This file has been auto-generated, do not edit!\n */\n\n" > $@
+	printf "/*\n * This file has been auto-generated, do not edit!\n * LibTomCrypt version: %s\n */\n\n" $(GIT_VERSION) > $@
 	printf "#define LTC_AES_TAB_C\n" >> $@
 	printf "#define LTC_SAFER_TAB_C\n" >> $@
 	printf "#define LTC_SOBER128TAB_C\n" >> $@
