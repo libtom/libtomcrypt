@@ -6154,8 +6154,9 @@ will be stored in the array pointed to by \code{out} of length \code{outlen} oct
 
 In order to execute standard \textit{ECDSA} it requires a properly seeded \textit{PRNG} which gets passed via \code{opts.prng} and \code{opts.wprng}.
 
-The deterministic signature mechanism according to \textit{RFC6979} is also supported. This does not require a \textit{PRNG}, but
-instead a valid hash function name shall be set in the options' field \code{opts.rfc6979\_hash\_alg}.
+The deterministic signature mechanism according to \textit{RFC6979} is also supported. Set a valid hash function name in
+\code{opts.rfc6979\_hash\_alg} to select deterministic nonce generation. A properly seeded \textit{PRNG} is still required for
+signature blinding.
 
 \subsection{Signature Verification}
 \label{ecc-verify}
