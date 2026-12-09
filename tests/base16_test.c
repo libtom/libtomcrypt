@@ -42,6 +42,24 @@ int base16_test(void)
    l2 = sizeof(tmp);
    SHOULD_FAIL(base16_decode(failing_decode, l1, tmp, &l2));
 
+   /* ':' to '@' and 'G' to '`' must not be decoded
+    * https://github.com/libtom/libtomcrypt/pull/835
+    */
+   for (x = 0; x < 2; ++x) {
+      for (idx = ':'; idx <= '@'; idx++) {
+         out[x] = '0';
+         out[(x + 1) & 0x1] = (char)idx;
+         l2 = sizeof(tmp);
+         SHOULD_FAIL(base16_decode(out, 2, tmp, &l2));
+      }
+      for (idx = 'G'; idx <= '`'; idx++) {
+         out[x] = '0';
+         out[(x + 1) & 0x1] = (char)idx;
+         l2 = sizeof(tmp);
+         SHOULD_FAIL(base16_decode(out, 2, tmp, &l2));
+      }
+   }
+
    return CRYPT_OK;
 }
 
