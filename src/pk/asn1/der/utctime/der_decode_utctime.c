@@ -4,7 +4,7 @@
 
 /**
   @file der_decode_utctime.c
-  ASN.1 DER, decode a  UTCTIME, Tom St Denis
+  ASN.1 DER, decode a UTCTIME, Tom St Denis
 */
 
 #ifdef LTC_DER
@@ -29,11 +29,12 @@ static LTC_INLINE int s_char_to_int(unsigned char x)
 }
 #endif
 
-#define DECODE_V(y, max) \
-   if (x + 2 > declen) return CRYPT_INVALID_PACKET;     \
-   y  = s_char_to_int(buf[x])*10 + s_char_to_int(buf[x+1]); \
+#define DECODE_V(y, max) do {\
+   if (x + 2 > declen) return CRYPT_INVALID_PACKET; \
+   y = s_char_to_int(buf[x])*10 + s_char_to_int(buf[x+1]); \
    if (y >= max) return CRYPT_INVALID_PACKET;           \
-   x += 2;
+   x += 2; \
+} while(0)
 
 /**
   Decodes a UTC time structure in DER format (reads all 6 valid encoding formats)
