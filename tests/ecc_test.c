@@ -1539,6 +1539,101 @@ static int s_ecc_rfc6979(void)
 }
 
 
+#if defined(LTC_SHA512) && defined(LTC_ECC_SECP521R1)
+static int s_ecc_rfc6979_p521_sign(const unsigned char *hash, unsigned long hashlen,
+                                  unsigned char sig[132], ltc_ecc_sig_opts *opts, ecc_key *key)
+{
+   unsigned long siglen = 132;
+   int valid = 0;
+
+   DO(ecc_sign_hash_v2(hash, hashlen, sig, &siglen, opts, key));
+   ENSURE(siglen == 132);
+   DO(ecc_verify_hash_v2(sig, siglen, hash, hashlen, opts, &valid, key));
+   ENSURE(valid == 1);
+   return CRYPT_OK;
+}
+
+static int s_ecc_rfc6979_p521_prehash(void)
+{
+   /* RFC6979 A.2.7 private key.  The long-input signature was also checked
+    * with python-ecdsa and @noble/curves, without low-S normalization. */
+   const char *priv =
+      "00fad06daa62ba3b25d2fb40133da757205de67f5bb0018fee8c86e1b68c7e75caa89"
+      "6eb32f1f47c70855836a6d16fcc1466f6d8fbec67db89ec0c08b0e996b83538";
+   const char *longhash =
+      "daa4fec25bcf44fe406a3734ce23bc0018ba3862f67f7405b6e95abd1385d4c4b722"
+      "f8710637b66312e73a7adf6bbd56a12352f974d06005b4bb52dafb0ccfaabc61";
+   const char *expected =
+      "001faaed78bc270094144efbfb62e5041fcb07b5b65db0031ae64e67345be7cbbf640"
+      "dbaa81d2adcd7f3b6107b2b5b77a743854f7b5a8406911bd1b0a9aa5498c9e7"
+      "01756b54aa3b11d3c2b7d4a645b3d93209554214d7065604fafdf57797f0f55834ca"
+      "a8c5942a0986f72553ec43d3ec6f0bed118961cfea1949ae81da62c2e1733c2d";
+   const ltc_ecc_curve *dp;
+   ecc_key key;
+   void *z;
+   unsigned char pk[66], hash[132], prefixed[66], sig[132], other[132], should[132];
+   unsigned long len;
+   unsigned int i;
+   ltc_ecc_sig_opts opts = {
+      .type = LTC_ECCSIG_RFC7518,
+      .prng = &yarrow_prng,
+      .wprng = find_prng("yarrow"),
+      .rfc6979_hash_alg = "sha512"
+   };
+
+   len = sizeof(pk);
+   DO(base16_decode(priv, XSTRLEN(priv), pk, &len));
+   DO(ecc_find_curve("P-521", &dp));
+   DO(ecc_set_curve(dp, &key));
+   DO(ecc_set_key(pk, len, PK_PRIVATE, &key));
+
+   /* Zero-prefixing a 64- or 65-byte digest must not repeat r when the
+    * 66-byte input produces a different ECDSA message representative. */
+   for (i = 0; i < 65; ++i) hash[i] = (unsigned char)(13 * i + 9);
+   for (len = 64; len <= 65; ++len) {
+      XMEMSET(prefixed, 0, sizeof(prefixed));
+      XMEMCPY(prefixed + sizeof(prefixed) - len, hash, len);
+      DO(s_ecc_rfc6979_p521_sign(hash, len, sig, &opts, &key));
+      DO(s_ecc_rfc6979_p521_sign(prefixed, sizeof(prefixed), other, &opts, &key));
+      ENSUREX(XMEMCMP(sig, other, 66) != 0, "P-521 prehash-length collision");
+   }
+
+   len = sizeof(hash);
+   DO(base16_decode(longhash, XSTRLEN(longhash), hash, &len));
+   ENSURE(len == 66);
+   DO(s_ecc_rfc6979_p521_sign(hash, len, sig, &opts, &key));
+   len = sizeof(should);
+   DO(base16_decode(expected, XSTRLEN(expected), should, &len));
+   COMPARE_TESTVECTOR(sig, sizeof(sig), should, len, "P-521 long prehash", 0);
+
+   /* All seven discarded bits, and any following bytes, are irrelevant. */
+   for (i = 0; i < 128; ++i) {
+      hash[65] = (unsigned char)((hash[65] & 0x80) | i);
+      DO(s_ecc_rfc6979_p521_sign(hash, 66, other, &opts, &key));
+      COMPARE_TESTVECTOR(other, sizeof(other), sig, sizeof(sig), "P-521 discarded bits", i);
+   }
+   XMEMSET(hash + 66, 0xa5, sizeof(hash) - 66);
+   DO(s_ecc_rfc6979_p521_sign(hash, sizeof(hash), other, &opts, &key));
+   COMPARE_TESTVECTOR(other, sizeof(other), sig, sizeof(sig), "P-521 discarded bytes", 0);
+
+   /* bits2octets must reduce both n and n+1 modulo the curve order. */
+   DO(ltc_mp_init(&z));
+   for (i = 0; i < 2; ++i) {
+      DO(ltc_mp_add_d(key.dp.order, i, z));
+      DO(ltc_mp_mul_d(z, 128, z));
+      ENSURE(ltc_mp_unsigned_bin_size(z) == 66);
+      DO(ltc_mp_to_unsigned_bin(z, hash));
+      pk[0] = (unsigned char)i;
+      DO(s_ecc_rfc6979_p521_sign(pk, 1, sig, &opts, &key));
+      DO(s_ecc_rfc6979_p521_sign(hash, 66, other, &opts, &key));
+      COMPARE_TESTVECTOR(other, sizeof(other), sig, sizeof(sig), "P-521 order reduction", i);
+   }
+   ltc_mp_clear(z);
+   ecc_free(&key);
+   return CRYPT_OK;
+}
+#endif
+
 static int password_get(void **p, unsigned long *l, void *u)
 {
    LTC_UNUSED_PARAM(u);
@@ -2798,6 +2893,9 @@ int ecc_test(void)
    DO(s_ecc_shake_wycheproof_test());
 #endif
    DO(s_ecc_rfc6979());
+#if defined(LTC_SHA512) && defined(LTC_ECC_SECP521R1)
+   DO(s_ecc_rfc6979_p521_prehash());
+#endif
    DO(s_ecc_old_api()); /* up to 1.18 */
    DO(s_ecc_new_api());
    DO(s_ecc_import_export());
