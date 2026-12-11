@@ -42,7 +42,7 @@ static int s_base64_encode_internal(const unsigned char *in,    unsigned long in
    linelen = (mode & ssh) ? 72 : 64;
 
    /* valid output size ? */
-   len2 = 4 * ((inlen + 2) / 3);
+   len2 = ltc_base64_encoded_len(inlen);
    if ((mode & crlf) == lf) {
       len2 += len2 / linelen;
    } else if ((mode & crlf) == crlf) {

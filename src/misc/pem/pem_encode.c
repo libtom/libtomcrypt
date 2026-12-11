@@ -103,7 +103,7 @@ int pem_encode_pkcs(      unsigned char *out, unsigned long *outlen,
       }
    }
 
-   b64len = 4 * ((bodylen + 2) / 3);
+   b64len = ltc_base64_encoded_len(bodylen);
    need = hdr->start.len + eol + b64len + ((b64len + 63) / 64) * eol + hdr->end.len + eol + 1;
    if (*outlen < need) {
       *outlen = need;

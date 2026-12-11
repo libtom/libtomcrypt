@@ -394,6 +394,8 @@ typedef enum {
    BASE64_PEM_SSH = 2,
 } base64_pem_flags;
 
+#define ltc_base64_encoded_len(len) (4 * (((len) + 2) / 3))
+
 int base64_encode_pem(const unsigned char *in,  unsigned long inlen,
                                      char *out, unsigned long *outlen,
                             unsigned int  flags);
