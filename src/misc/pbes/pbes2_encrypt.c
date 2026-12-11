@@ -65,7 +65,8 @@ int pbes2_encrypt(      unsigned char *out, unsigned long *outlen,
 
    ivlen = cipher_descriptor[cid].block_length;
    if (keylen > sizeof(key) || ivlen > sizeof(iv) || inlen > ULONG_MAX - ivlen) return CRYPT_INVALID_ARG;
-   ctlen = inlen + ivlen - (inlen % ivlen); /* PKCS#7 padding adds 1 to ivlen bytes */
+   ctlen = 0;
+   if ((err = padding_pad(NULL, inlen, &ctlen, LTC_PAD_PKCS7 | ivlen)) != CRYPT_BUFFER_OVERFLOW) return err;
 
    /* PBES2-params: prf is always written, the default would be HMAC-SHA1; keyLength is left out, the cipher OID implies it */
    LTC_SET_ASN1(seq_prf,        0, LTC_ASN1_OBJECT_IDENTIFIER, oid[PBES2_OID_PRF],    oidlen[PBES2_OID_PRF]);
