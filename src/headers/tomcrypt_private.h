@@ -517,6 +517,7 @@ struct get_char {
 /* others */
 
 void copy_or_zeromem(const unsigned char* src, unsigned char* dest, unsigned long len, int coz);
+int password_read(struct password *pw, const struct password_ctx *ctx);
 void password_free(struct password *pw, const struct password_ctx *ctx);
 
 /* Case-insensitive ASCII compare that ignores ' ', '-' and '_'. Returns 1 on match, 0 otherwise. */
