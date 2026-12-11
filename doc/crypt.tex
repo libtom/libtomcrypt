@@ -8577,11 +8577,27 @@ The API functions provided to encode a key held by the \texttt{ltc\_pka\_key} un
 according to \href{https://datatracker.ietf.org/doc/html/rfc7468}{\texttt{RFC 7468}} are:
 
 \begin{verbatim}
+/* PEM encoding, RFC 7468 */
+enum pem_encode_flags {
+   /** Use PBES2 to encrypt a key */
+   LTC_PEM_PBES2 = 0,
+   /** Use `\r\n` as line separator */
+   LTC_PEM_CRLF = 8,
+};
+
+/** Options of pem_encode_pkcs(), NULL means an unencrypted key and `\n` as line separator */
 typedef struct {
-   const unsigned char    *pw;
-   unsigned long           pwlen;
-   const pbes2_enc_params *enc;
-   unsigned int            flags;
+   /** A combination of enum pem_encode_flags */
+   unsigned int              flags;
+   /** Encryption parameters */
+   const struct {
+      /** The password context when encrypting the key, NULL means an unencrypted key */
+      const password_ctx     *pw_ctx;
+      union {
+         /** PBES2 parameters, NULL for the defaults */
+         const pbes2_enc_params *pbes2;
+      } alg;
+   } params;
 } pem_encode_opts;
 
 int pem_encode_pkcs_filehandle(FILE *f, int which, const ltc_pka_key *key,
@@ -8613,8 +8629,9 @@ All other combinations return \texttt{CRYPT\_INVALID\_ARG}, including a password
 The headers \texttt{Proc-Type} and \texttt{DEK-Info} of the older PEM encryption are never written.
 
 \textit{opts} may be \texttt{NULL}, which means an unencrypted key and \texttt{\textbackslash n} as line separator.
-The key gets encrypted if \textit{opts->pw} is not \texttt{NULL}. This is done by \textit{pbes2\_encrypt()} with the parameters in \textit{opts->enc},
-c.f. Ch. \ref{pkcs8} for the parameters and the limitations. An empty password is refused with \texttt{CRYPT\_INVALID\_ARG}, it never leads to an unencrypted key.
+The key gets encrypted if \textit{opts->params.pw\_ctx} is not \texttt{NULL}.
+This is done by \textit{pbes2\_encrypt()} with the parameters in \textit{opts->params.alg.pbes2}, c.f. Ch. \ref{pkcs8} for the parameters and the limitations.
+An empty password is refused with \texttt{CRYPT\_INVALID\_ARG}, it never leads to an unencrypted key.
 Setting \texttt{LTC\_PEM\_CRLF} in \textit{opts->flags} selects \texttt{\textbackslash r\textbackslash n} as line separator.
 The PRNG is only used for an encrypted key.
 

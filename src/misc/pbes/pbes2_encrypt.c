@@ -25,7 +25,7 @@
 */
 int pbes2_encrypt(      unsigned char *out, unsigned long *outlen,
                   const unsigned char *in,  unsigned long  inlen,
-                  const unsigned char *pw,  unsigned long  pwlen,
+                  const password_ctx     *pw_ctx,
                   const pbes2_enc_params *params,
                         prng_state *prng, int wprng)
 {
@@ -35,13 +35,13 @@ int pbes2_encrypt(      unsigned char *out, unsigned long *outlen,
    unsigned long keylen, klen, iterations, saltlen, ivlen, ctlen, need, n;
    unsigned char salt[64], iv[MAXBLOCKSIZE], key[32], *ct;
    ltc_asn1_list seq_prf[2], seq_kdf_params[3], seq_kdf[2], seq_enc[2], seq_params[2], seq_alg[2], seq_epki[2];
+   struct password pw;
    symmetric_CBC cbc;
    int err, cid, hid;
 
    LTC_ARGCHK(out    != NULL);
    LTC_ARGCHK(outlen != NULL);
    LTC_ARGCHK(in     != NULL);
-   LTC_ARGCHK(pw     != NULL);
 
    if (params == NULL) params = &defaults;
    cipher     = params->cipher != NULL ? params->cipher : "aes";
@@ -50,7 +50,8 @@ int pbes2_encrypt(      unsigned char *out, unsigned long *outlen,
    iterations = params->iterations != 0 ? params->iterations : LTC_PBES2_DEFAULT_ITERATIONS;
    saltlen    = params->saltlen != 0 ? params->saltlen : 16;
 
-   if (pwlen == 0 || saltlen < 8 || saltlen > sizeof(salt)) return CRYPT_INVALID_ARG;
+   if (pw_ctx == NULL || pw_ctx->callback == NULL) return CRYPT_PW_CTX_MISSING;
+   if (saltlen < 8 || saltlen > sizeof(salt)) return CRYPT_INVALID_ARG;
    /* pbes_decrypt() refuses anything above this limit */
    if (iterations > LTC_PBES_MAX_ITERATIONS) return CRYPT_INVALID_ARG;
    if ((err = pbes2_find_oids(cipher, &keylen, prf, oid_str)) != CRYPT_OK) return err;
@@ -93,12 +94,17 @@ int pbes2_encrypt(      unsigned char *out, unsigned long *outlen,
    if (prng_descriptor[wprng].read(salt, saltlen, prng) != saltlen || prng_descriptor[wprng].read(iv, ivlen, prng) != ivlen) {
       return CRYPT_ERROR_READPRNG;
    }
-   if ((ct = XMALLOC(ctlen)) == NULL) return CRYPT_MEM;
+   if ((err = password_read(&pw, pw_ctx)) != CRYPT_OK) {
+      return err;
+   }
+   if ((ct = XMALLOC(ctlen)) == NULL) {
+      return CRYPT_MEM;
+   }
    XMEMCPY(ct, in, inlen);
    n = ctlen;
    if ((err = padding_pad(ct, inlen, &n, LTC_PAD_PKCS7 | ivlen)) != CRYPT_OK) goto LBL_ERR;
    klen = keylen;
-   if ((err = pkcs_5_alg2(pw, pwlen, salt, saltlen, (int)iterations, hid, key, &klen)) != CRYPT_OK) goto LBL_ERR;
+   if ((err = pkcs_5_alg2(pw.pw, pw.l, salt, saltlen, (int)iterations, hid, key, &klen)) != CRYPT_OK) goto LBL_ERR;
    if ((err = cbc_start(cid, iv, key, keylen, 0, &cbc)) != CRYPT_OK) goto LBL_ERR;
    if ((err = cbc_encrypt(ct, ct, ctlen, &cbc)) != CRYPT_OK) goto LBL_ERR;
    if ((err = cbc_done(&cbc)) != CRYPT_OK) goto LBL_ERR;
@@ -106,10 +112,11 @@ int pbes2_encrypt(      unsigned char *out, unsigned long *outlen,
    err = der_encode_sequence(seq_epki, 2, out, outlen);
 
 LBL_ERR:
-   zeromem(key, sizeof(key));
    zeromem(&cbc, sizeof(cbc));
+   zeromem(key, sizeof(key));
    zeromem(ct, ctlen);
    XFREE(ct);
+   password_free(&pw, pw_ctx);
    return err;
 }
 

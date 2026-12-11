@@ -32,7 +32,7 @@ typedef struct password_ctx {
 
 #ifdef LTC_PBES
 /** Parameters of pbes2_encrypt(), a field that is 0 or NULL selects its default */
-typedef struct {
+typedef struct pbes2_enc_params {
    /** Name of the cipher, "aes" (default) or "3des" */
    const char   *cipher;
    /** Key length in bytes, by default the longest key of the cipher */
@@ -47,7 +47,7 @@ typedef struct {
 
 int pbes2_encrypt(      unsigned char *out, unsigned long *outlen,
                   const unsigned char *in,  unsigned long  inlen,
-                  const unsigned char *pw,  unsigned long  pwlen,
+                  const password_ctx     *pw_ctx,
                   const pbes2_enc_params *params,
                         prng_state *prng, int wprng);
 #endif /* LTC_PBES */

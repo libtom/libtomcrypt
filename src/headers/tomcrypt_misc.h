@@ -210,20 +210,25 @@ int ssh_read_authorized_keys_filehandle(FILE *f, ssh_authorized_key_cb cb, void 
 
 /* PEM encoding, RFC 7468 */
 enum pem_encode_flags {
+   /** Use PBES2 to encrypt a key */
+   LTC_PEM_PBES2 = 0,
    /** Use `\r\n` as line separator */
-   LTC_PEM_CRLF = 1,
+   LTC_PEM_CRLF = 8,
 };
 
 /** Options of pem_encode_pkcs(), NULL means an unencrypted key and `\n` as line separator */
 typedef struct {
-   /** Password, NULL writes the key unencrypted */
-   const unsigned char    *pw;
-   /** Length of the password, an empty password is refused */
-   unsigned long           pwlen;
-   /** PBES2 parameters, NULL for the defaults */
-   const pbes2_enc_params *enc;
    /** A combination of enum pem_encode_flags */
-   unsigned int            flags;
+   unsigned int              flags;
+   /** Encryption parameters */
+   const struct {
+      /** The password context when encrypting the key, NULL means an unencrypted key */
+      const password_ctx     *pw_ctx;
+      union {
+         /** PBES2 parameters, NULL for the defaults */
+         const pbes2_enc_params *pbes2;
+      } alg;
+   } params;
 } pem_encode_opts;
 
 int pem_encode_pkcs(      unsigned char *out, unsigned long *outlen,

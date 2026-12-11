@@ -237,6 +237,13 @@ static int s_pem_only_decode_f(FILE *f, void *key)
    return pem_decode_filehandle(f, key, &pw_ctx);
 }
 
+static int s_password_get_str(void **p, unsigned long *l, void *u)
+{
+   *p = strdup(u);
+   *l = strlen(u);
+   return 0;
+}
+
 /* guarantee: what pbes2_encrypt() writes, pbes2_extract() and pbes_decrypt() accept */
 static int s_pbes2_roundtrip(const pbes2_enc_params *params, const unsigned char *in, unsigned long inlen)
 {
@@ -244,15 +251,16 @@ static int s_pbes2_roundtrip(const pbes2_enc_params *params, const unsigned char
    unsigned long enclen = 0, need, len, declen;
    ltc_asn1_list *l = NULL;
    pbes_arg pbes;
+   password_ctx pw_ctx = { .callback = s_password_get_str, .userdata = (void*)"secret" };
    int prng_idx = find_prng("yarrow");
 
-   SHOULD_FAIL_WITH(pbes2_encrypt(enc, &enclen, in, inlen, (const unsigned char*)"secret", 6, params, &yarrow_prng, prng_idx), CRYPT_BUFFER_OVERFLOW);
+   SHOULD_FAIL_WITH(pbes2_encrypt(enc, &enclen, in, inlen, &pw_ctx, params, &yarrow_prng, prng_idx), CRYPT_BUFFER_OVERFLOW);
    need = enclen;
    ENSURE(need > 0 && need <= sizeof(enc));
    enclen = need - 1;
-   SHOULD_FAIL_WITH(pbes2_encrypt(enc, &enclen, in, inlen, (const unsigned char*)"secret", 6, params, &yarrow_prng, prng_idx), CRYPT_BUFFER_OVERFLOW);
+   SHOULD_FAIL_WITH(pbes2_encrypt(enc, &enclen, in, inlen, &pw_ctx, params, &yarrow_prng, prng_idx), CRYPT_BUFFER_OVERFLOW);
    ENSURE(enclen == need);
-   DO(pbes2_encrypt(enc, &enclen, in, inlen, (const unsigned char*)"secret", 6, params, &yarrow_prng, prng_idx));
+   DO(pbes2_encrypt(enc, &enclen, in, inlen, &pw_ctx, params, &yarrow_prng, prng_idx));
    ENSURE(enclen == need);
 
    len = enclen;
@@ -286,6 +294,7 @@ static int s_pbes2_encrypt_test(void)
    static const unsigned long inlens[] = { 1, 7, 8, 9, 15, 16, 17, 48, 100 };
    unsigned char in[100], enc1[256], enc2[256], seed[32];
    unsigned long c, h, n, l1, l2;
+   password_ctx pw_ctx = { .callback = s_password_get_str, .userdata = (void*)"secret" };
    pbes2_enc_params params;
    struct ltc_prng_descriptor *no_prng_desc = no_prng_desc_get();
    int prng_idx = find_prng("yarrow"), no_prng_idx = register_prng(no_prng_desc);
@@ -322,53 +331,55 @@ static int s_pbes2_encrypt_test(void)
    /* salt and IV are fresh for every call */
    params.saltlen = 0;
    l1 = sizeof(enc1);
-   DO(pbes2_encrypt(enc1, &l1, in, 48, (const unsigned char*)"secret", 6, &params, &yarrow_prng, prng_idx));
+   DO(pbes2_encrypt(enc1, &l1, in, 48, &pw_ctx, &params, &yarrow_prng, prng_idx));
    l2 = sizeof(enc2);
-   DO(pbes2_encrypt(enc2, &l2, in, 48, (const unsigned char*)"secret", 6, &params, &yarrow_prng, prng_idx));
+   DO(pbes2_encrypt(enc2, &l2, in, 48, &pw_ctx, &params, &yarrow_prng, prng_idx));
    ENSURE(l1 == l2 && memcmp(enc1, enc2, l1) != 0);
 
    /* a size query takes nothing from the PRNG, a PRNG that runs dry is an error */
    XMEMSET(seed, 0x55, sizeof(seed));
    DO(no_prng_desc->add_entropy(seed, 32, (prng_state*)no_prng_desc));
    l1 = 0;
-   SHOULD_FAIL_WITH(pbes2_encrypt(enc1, &l1, in, 48, (const unsigned char*)"secret", 6, &params, (prng_state*)no_prng_desc, no_prng_idx), CRYPT_BUFFER_OVERFLOW);
-   DO(pbes2_encrypt(enc1, &l1, in, 48, (const unsigned char*)"secret", 6, &params, (prng_state*)no_prng_desc, no_prng_idx));
+   SHOULD_FAIL_WITH(pbes2_encrypt(enc1, &l1, in, 48, &pw_ctx, &params, (prng_state*)no_prng_desc, no_prng_idx), CRYPT_BUFFER_OVERFLOW);
+   DO(pbes2_encrypt(enc1, &l1, in, 48, &pw_ctx, &params, (prng_state*)no_prng_desc, no_prng_idx));
    DO(no_prng_desc->add_entropy(seed, 31, (prng_state*)no_prng_desc));
    l1 = sizeof(enc1);
-   SHOULD_FAIL_WITH(pbes2_encrypt(enc1, &l1, in, 48, (const unsigned char*)"secret", 6, &params, (prng_state*)no_prng_desc, no_prng_idx), CRYPT_ERROR_READPRNG);
+   SHOULD_FAIL_WITH(pbes2_encrypt(enc1, &l1, in, 48, &pw_ctx, &params, (prng_state*)no_prng_desc, no_prng_idx), CRYPT_ERROR_READPRNG);
    unregister_prng(no_prng_desc);
    no_prng_desc_free(no_prng_desc);
 
-#define PBES2_SHOULD_FAIL(pwlen, e) do { \
+#define PBES2_SHOULD_FAIL(e) do { \
       l1 = sizeof(enc1); \
-      SHOULD_FAIL_WITH(pbes2_encrypt(enc1, &l1, in, 48, (const unsigned char*)"secret", pwlen, &params, &yarrow_prng, prng_idx), e); \
+      SHOULD_FAIL_WITH(pbes2_encrypt(enc1, &l1, in, 48, &pw_ctx, &params, &yarrow_prng, prng_idx), e); \
    } while (0)
 
-   PBES2_SHOULD_FAIL(0, CRYPT_INVALID_ARG);
+   pw_ctx.userdata = (void*)"";
+   PBES2_SHOULD_FAIL(CRYPT_INVALID_ARG);
+   pw_ctx.userdata = (void*)"secret";
    params.iterations = LTC_PBES_MAX_ITERATIONS + 1;
-   PBES2_SHOULD_FAIL(6, CRYPT_INVALID_ARG);
+   PBES2_SHOULD_FAIL(CRYPT_INVALID_ARG);
    params.iterations = 1;
    params.saltlen = 7;
-   PBES2_SHOULD_FAIL(6, CRYPT_INVALID_ARG);
+   PBES2_SHOULD_FAIL(CRYPT_INVALID_ARG);
    params.saltlen = 65;
-   PBES2_SHOULD_FAIL(6, CRYPT_INVALID_ARG);
+   PBES2_SHOULD_FAIL(CRYPT_INVALID_ARG);
    params.saltlen = 0;
    params.keylen = 20;
-   PBES2_SHOULD_FAIL(6, CRYPT_INVALID_KEYSIZE);
+   PBES2_SHOULD_FAIL(CRYPT_INVALID_KEYSIZE);
    params.keylen = 0;
    params.prf = "no-such-hash";
-   PBES2_SHOULD_FAIL(6, CRYPT_INVALID_HASH);
+   PBES2_SHOULD_FAIL(CRYPT_INVALID_HASH);
    params.prf = NULL;
    /* des and rc2 are read but never written, anything else has no PBES2 OID here */
    params.cipher = "des";
-   PBES2_SHOULD_FAIL(6, CRYPT_INVALID_CIPHER);
+   PBES2_SHOULD_FAIL(CRYPT_INVALID_CIPHER);
    params.cipher = "rc2";
-   PBES2_SHOULD_FAIL(6, CRYPT_INVALID_CIPHER);
+   PBES2_SHOULD_FAIL(CRYPT_INVALID_CIPHER);
    params.cipher = "blowfish";
-   PBES2_SHOULD_FAIL(6, CRYPT_INVALID_CIPHER);
+   PBES2_SHOULD_FAIL(CRYPT_INVALID_CIPHER);
    params.cipher = NULL;
    l1 = sizeof(enc1);
-   SHOULD_FAIL(pbes2_encrypt(enc1, &l1, in, 48, (const unsigned char*)"secret", 6, &params, &yarrow_prng, -1));
+   SHOULD_FAIL(pbes2_encrypt(enc1, &l1, in, 48, &pw_ctx, &params, &yarrow_prng, -1));
 
 #undef PBES2_SHOULD_FAIL
 
@@ -376,13 +387,6 @@ static int s_pbes2_encrypt_test(void)
 }
 
 /* PEM encoding */
-
-static int s_password_get_str(void **p, unsigned long *l, void *u)
-{
-   *p = strdup(u);
-   *l = strlen(u);
-   return 0;
-}
 
 /* RFC 7468: one label line at each end, base64 lines of at most 64 chars, no RFC 1421 headers */
 static int s_pem_encode_check_text(const unsigned char *pem, unsigned long len, const char *label, int crlf)
@@ -415,8 +419,8 @@ static int s_pem_encode_roundtrip(const ltc_pka_key *k, int which, const pem_enc
 {
    unsigned char pem[8192], der1[4096], der2[4096];
    unsigned long len = 0, need, l1 = sizeof(der1), l2 = sizeof(der2);
-   password_ctx pw_ctx = { .callback = s_password_get_str, .userdata = (void*)"secret" };
    ltc_pka_key k2;
+   password_ctx pw_ctx = { .callback = s_password_get_str, .userdata = (void*)"secret" };
    int prng_idx = find_prng("yarrow");
 
    /* a too small buffer reports the size that is enough, one byte less is still too small */
@@ -441,7 +445,7 @@ static int s_pem_encode_roundtrip(const ltc_pka_key *k, int which, const pem_enc
    COMPARE_TESTVECTOR(der2, l2, der1, l1, label, which);
    pka_key_free(&k2);
 
-   if (opts != NULL && opts->pw != NULL) {
+   if (opts != NULL && opts->params.pw_ctx != NULL) {
       pw_ctx.userdata = (void*)"wrong";
       SHOULD_FAILX(pem_decode_pkcs(pem, len, &k2, &pw_ctx), label);
    }
@@ -450,10 +454,11 @@ static int s_pem_encode_roundtrip(const ltc_pka_key *k, int which, const pem_enc
 
 static int s_pem_encode_key(const ltc_pka_key *k, int has_public)
 {
-   pbes2_enc_params cheap = { NULL, 0, NULL, 2, 0 }; /* the KDF cost is not what gets tested here */
-   pem_encode_opts crlf = { NULL, 0, NULL, LTC_PEM_CRLF };
-   pem_encode_opts enc = { (const unsigned char*)"secret", 6, &cheap, 0 };
-   pem_encode_opts enc_crlf = { (const unsigned char*)"secret", 6, &cheap, LTC_PEM_CRLF };
+   password_ctx pw_ctx = { .callback = s_password_get_str, .userdata = (void*)"secret" };
+   pbes2_enc_params cheap = { .iterations = 2 }; /* the KDF cost is not what gets tested here */
+   pem_encode_opts crlf = { .flags = LTC_PEM_CRLF };
+   pem_encode_opts enc = { .flags = LTC_PEM_PBES2, .params.pw_ctx = &pw_ctx, .params.alg.pbes2 = &cheap };
+   pem_encode_opts enc_crlf = { .flags = LTC_PEM_PBES2 | LTC_PEM_CRLF, .params.pw_ctx = &pw_ctx, .params.alg.pbes2 = &cheap };
    unsigned char buf[8192];
    unsigned long len = sizeof(buf);
 
@@ -486,9 +491,9 @@ static int s_pem_encode_kat(void)
       "HB0eHwRASo70MuD4ER7He18h2Mcl4z0dzy3FcVI/uVyPR/mzrJ3INxHLGQ3R18eo\n"
       "68A4AJhdk+AaYRnJqDN5IGZLdg6YgQ==\n"
       "-----END ENCRYPTED PRIVATE KEY-----\n";
-   pbes2_enc_params params = { "aes", 32, "sha256", 2048, 16 };
-   pem_encode_opts opts = { (const unsigned char*)"secret", 6, &params, 0 };
+   pbes2_enc_params params = { .cipher = "aes", .keylen = 32, .prf = "sha256", .iterations = 2048, .saltlen = 16 };
    password_ctx pw_ctx = { .callback = s_password_get_str, .userdata = (void*)"secret" };
+   pem_encode_opts opts = { .flags = LTC_PEM_PBES2, .params.pw_ctx = &pw_ctx, .params.alg.pbes2 = &params };
    struct ltc_prng_descriptor *no_prng_desc = no_prng_desc_get();
    int no_prng_idx = register_prng(no_prng_desc);
    unsigned char pem[512], seed[32];
@@ -565,8 +570,8 @@ static int s_pem_encode_test(void)
    DO(s_pem_encode_key(&k, 1));
    DO(s_pem_encode_kat());
    {
-      pem_encode_opts opts = { (const unsigned char*)"secret", 6, NULL, 0 };
       password_ctx pw_ctx = { .callback = s_password_get_str, .userdata = (void*)"secret" };
+      pem_encode_opts opts = { .flags = LTC_PEM_PBES2, .params.pw_ctx = &pw_ctx };
       unsigned char buf[512];
       unsigned long len;
       ltc_pka_key k2;
@@ -575,7 +580,7 @@ static int s_pem_encode_test(void)
       len = sizeof(buf);
       SHOULD_FAIL_WITH(pem_encode_pkcs(buf, &len, PK_PUBLIC | PK_STD, &k, &opts, &yarrow_prng, prng_idx), CRYPT_INVALID_ARG);
       /* an empty password must not end up as an unencrypted key */
-      opts.pwlen = 0;
+      pw_ctx.userdata = (void*)"";
       len = sizeof(buf);
       SHOULD_FAIL_WITH(pem_encode_pkcs(buf, &len, PK_PRIVATE | PK_STD, &k, &opts, &yarrow_prng, prng_idx), CRYPT_INVALID_ARG);
       /* the raw formats have no PEM label */
@@ -596,7 +601,7 @@ static int s_pem_encode_test(void)
       {
          FILE *f = tmpfile();
          if (f != NULL) {
-            opts.pwlen = 6;
+            pw_ctx.userdata = (void*)"secret";
             DO(pem_encode_pkcs_filehandle(f, PK_PRIVATE | PK_STD, &k, &opts, &yarrow_prng, prng_idx));
             rewind(f);
             DO(pem_decode_pkcs_filehandle(f, &k2, &pw_ctx));
@@ -639,7 +644,6 @@ int pem_test(void)
 #if defined(LTC_MECC)
    DO(ecc_import_openssl(ltc_ecc_long_pri_test_key, ltc_ecc_long_pri_test_key_sz, &s_ecc_key_should));
 #endif
-
 
    DO(test_process_dir("tests/pem/pkcs", &key, s_pem_decode_pkcs, NULL, (dir_cleanup_cb)pka_key_free, "pem_pkcs_test"));
    DO(test_process_dir("tests/pem/pkcs", &key, NULL, s_pem_decode_pkcs_f, (dir_cleanup_cb)pka_key_free, "pem_pkcs_test_filehandle"));

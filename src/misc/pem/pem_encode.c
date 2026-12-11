@@ -26,6 +26,7 @@ static int s_export_key(int which, const ltc_pka_key *key, unsigned char **der, 
       zeromem(*der, len);
       XFREE(*der);
       *der = NULL;
+      *derlen = 0;
    }
    return err;
 }
@@ -74,7 +75,7 @@ int pem_encode_pkcs(      unsigned char *out, unsigned long *outlen,
    LTC_ARGCHK(key    != NULL);
 
    /* the password decides about the encryption; its length is checked by pbes2_encrypt(), which refuses an empty one */
-   encrypt = opts != NULL && (opts->pw != NULL || opts->pwlen != 0);
+   encrypt = opts != NULL && (opts->params.pw_ctx != NULL);
    eol = (opts != NULL && (opts->flags & LTC_PEM_CRLF)) ? 2 : 1;
 
    if (which == (PK_PRIVATE | PK_STD)) {
@@ -95,7 +96,7 @@ int pem_encode_pkcs(      unsigned char *out, unsigned long *outlen,
    if (encrypt) {
       /* only the size for now, the KDF must not run before the output buffer is known to be big enough */
       bodylen = 0;
-      err = pbes2_encrypt(out, &bodylen, der, derlen, opts->pw, opts->pwlen, opts->enc, prng, wprng);
+      err = pbes2_encrypt(out, &bodylen, der, derlen, opts->params.pw_ctx, opts->params.alg.pbes2, prng, wprng);
       if (err != CRYPT_BUFFER_OVERFLOW) {
          if (err == CRYPT_OK) err = CRYPT_ERROR;
          goto LBL_ERR;
@@ -115,7 +116,7 @@ int pem_encode_pkcs(      unsigned char *out, unsigned long *outlen,
          err = CRYPT_MEM;
          goto LBL_ERR;
       }
-      if ((err = pbes2_encrypt(enc, &bodylen, der, derlen, opts->pw, opts->pwlen, opts->enc, prng, wprng)) != CRYPT_OK) goto LBL_ERR;
+      if ((err = pbes2_encrypt(enc, &bodylen, der, derlen, opts->params.pw_ctx, opts->params.alg.pbes2, prng, wprng)) != CRYPT_OK) goto LBL_ERR;
       body = enc;
    }
 
