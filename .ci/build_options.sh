@@ -13,6 +13,8 @@ set -e
 
 options=(
 -DLTC_EASY
+-DLTC_NO_FILE
+-DLTC_NO_TEST
 -DLTC_FORTUNA_RESEED_RATELIMIT_STATIC
 -DLTC_FORTUNA_USE_ENCRYPT_ONLY
 -DLTC_MECC_FP
@@ -31,13 +33,16 @@ make clean V=0
 make pre_gen
 for opt in ${options[@]}; do
   echo "Build: $opt"
-  CFLAGS="$2 $CFLAGS $4 $opt" EXTRALIBS="$5" make -j$(nproc) -f $3 AMALGAM=1 all 1>>gcc_1.txt 2>>gcc_2.txt
+  [[ "$opt" = "-DLTC_NO_FILE" ]] && target="test small tv_gen" || target="all"
+  CFLAGS="$2 $CFLAGS $4 $opt" EXTRALIBS="$5" make -j$(nproc) -f $3 AMALGAM=1 $target 1>>gcc_1.txt 2>>gcc_2.txt
   ./small
   make clean V=0
 done
 
-# we don't want LTC_EASY when running the tests now
+# we don't want LTC_EASY, LTC_NO_FILE, or LTC_NO_TEST when running the tests
 unset 'options[0]'
+unset 'options[1]'
+unset 'options[2]'
 
 echo "All: ${options[@]}"
 CFLAGS="$2 $CFLAGS $4 ${options[@]}" EXTRALIBS="$5" make -j$(nproc) -f $3 AMALGAM=1 all 1>>gcc_1.txt 2>>gcc_2.txt
