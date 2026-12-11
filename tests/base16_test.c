@@ -42,6 +42,14 @@ int base16_test(void)
    l2 = sizeof(tmp);
    SHOULD_FAIL(base16_decode(failing_decode, l1, tmp, &l2));
 
+   /* 'P' to 'Y' must not be decoded as '0' to '9' */
+   for (idx = 'P'; idx <= 'Y'; idx++) {
+      out[0] = '0';
+      out[1] = (char)idx;
+      l2 = sizeof(tmp);
+      SHOULD_FAIL(base16_decode(out, 2, tmp, &l2));
+   }
+
    return CRYPT_OK;
 }
 

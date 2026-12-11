@@ -50,8 +50,8 @@ int base16_decode(const          char *in,  unsigned long  inlen,
       if ((in0 < '0') || (in0 > 'g')) return CRYPT_INVALID_PACKET;
       if ((in1 < '0') || (in1 > 'g')) return CRYPT_INVALID_PACKET;
 
-      idx0 = (unsigned char) (in0 & 0x1F) ^ 0x10;
-      idx1 = (unsigned char) (in1 & 0x1F) ^ 0x10;
+      idx0 = (unsigned char) (in0 - '0');
+      idx1 = (unsigned char) (in1 - '0');
 
       if (hashmap[idx0] == 0xff) return CRYPT_INVALID_PACKET;
       if (hashmap[idx1] == 0xff) return CRYPT_INVALID_PACKET;
