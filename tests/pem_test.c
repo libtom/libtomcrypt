@@ -420,30 +420,30 @@ static int s_pem_encode_roundtrip(const ltc_pka_key *k, int which, const pem_enc
    int prng_idx = find_prng("yarrow");
 
    /* a too small buffer reports the size that is enough, one byte less is still too small */
-   SHOULD_FAIL_WITH(pem_encode_pkcs(pem, &len, which, k, opts, &yarrow_prng, prng_idx), CRYPT_BUFFER_OVERFLOW);
+   SHOULD_FAIL_WITHX(pem_encode_pkcs(pem, &len, which, k, opts, &yarrow_prng, prng_idx), CRYPT_BUFFER_OVERFLOW, label);
    need = len;
-   ENSURE(need > 1 && need <= sizeof(pem));
+   ENSUREX(need > 1 && need <= sizeof(pem), label);
    len = need - 1;
-   SHOULD_FAIL_WITH(pem_encode_pkcs(pem, &len, which, k, opts, &yarrow_prng, prng_idx), CRYPT_BUFFER_OVERFLOW);
-   ENSURE(len == need);
-   DO(pem_encode_pkcs(pem, &len, which, k, opts, &yarrow_prng, prng_idx));
-   ENSURE(len == need - 1 && pem[len] == '\0');
-   DO(s_pem_encode_check_text(pem, len, label, opts != NULL && (opts->flags & LTC_PEM_CRLF)));
+   SHOULD_FAIL_WITHX(pem_encode_pkcs(pem, &len, which, k, opts, &yarrow_prng, prng_idx), CRYPT_BUFFER_OVERFLOW, label);
+   ENSUREX(len == need, label);
+   DOX(pem_encode_pkcs(pem, &len, which, k, opts, &yarrow_prng, prng_idx), label);
+   ENSUREX(len == need - 1 && pem[len] == '\0', label);
+   DOX(s_pem_encode_check_text(pem, len, label, opts != NULL && (opts->flags & LTC_PEM_CRLF)), label);
 
-   DO(pem_decode_pkcs(pem, len, &k2, &pw_ctx));
-   ENSURE(k2.id == k->id);
+   DOX(pem_decode_pkcs(pem, len, &k2, &pw_ctx), label);
+   ENSUREX(k2.id == k->id, label);
 #ifdef LTC_MECC
    /* the import recognises a known curve from its explicit parameters, the export of the copy must not switch to the OID */
    if (k->id == LTC_PKA_EC && k->u.ecc.dp.oidlen == 0) k2.u.ecc.dp.oidlen = 0;
 #endif
-   DO(pka_key_export(der1, &l1, which, k));
-   DO(pka_key_export(der2, &l2, which, &k2));
+   DOX(pka_key_export(der1, &l1, which, k), label);
+   DOX(pka_key_export(der2, &l2, which, &k2), label);
    COMPARE_TESTVECTOR(der2, l2, der1, l1, label, which);
    pka_key_free(&k2);
 
    if (opts != NULL && opts->pw != NULL) {
       pw_ctx.userdata = (void*)"wrong";
-      SHOULD_FAIL(pem_decode_pkcs(pem, len, &k2, &pw_ctx));
+      SHOULD_FAILX(pem_decode_pkcs(pem, len, &k2, &pw_ctx), label);
    }
    return CRYPT_OK;
 }
