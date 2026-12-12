@@ -131,6 +131,11 @@ static LTC_INLINE void LTC_FAST_MASK(void *dst, const void *src, LTC_FAST_TYPE m
 #endif /* if !defined(LTC_NO_INLINE) */
 #endif /* #if defined(LTC_FAST) */
 
+/* We use this internally in cases where a len of 0 could theroretically be passed */
+#ifndef XMALLOC0
+#define XMALLOC0(len) XMALLOC((len) ? (len) : 1)
+#endif
+
 /*
  * Internal Enums
  */

@@ -225,22 +225,27 @@ int tweetnacl_crypto_scalarmult_base(u8 *q,const u8 *n)
   return tweetnacl_crypto_scalarmult(q,n,nine);
 }
 
-static LTC_INLINE int tweetnacl_crypto_hash_ctx(u8 *out,const u8 *m,u64 n,const u8 *ctx,u32 cs)
+static LTC_INLINE int ltc_hash_check_and_get_index(u64 n, int *hash_idx)
+{
+  if (n > ULONG_MAX) return CRYPT_OVERFLOW;
+  *hash_idx = find_hash("sha512");
+  return *hash_idx == -1 ? CRYPT_INVALID_HASH : CRYPT_OK;
+}
+
+static LTC_INLINE int tweetnacl_crypto_hash_ctx(int hash_idx, u8 *out,const u8 *m,u64 n,const u8 *ctx,u32 cs)
 {
   unsigned long len = 64;
-  int hash_idx = find_hash("sha512");
-
-  if (n > ULONG_MAX) return CRYPT_OVERFLOW;
 
   if(cs == 0)
     return hash_memory(hash_idx, m, n, out, &len);
 
-  return hash_memory_multi(hash_idx, out, &len, ctx, cs, m, n, LTC_NULL);
+  /* varargs lengths are read as unsigned long, a u64 breaks on 32-bit architectures */
+  return hash_memory_multi(hash_idx, out, &len, ctx, cs, m, (unsigned long)n, LTC_NULL);
 }
 
-static LTC_INLINE int tweetnacl_crypto_hash(u8 *out,const u8 *m,u64 n)
+static LTC_INLINE int tweetnacl_crypto_hash(int hash_idx, u8 *out,const u8 *m,u64 n)
 {
-  return tweetnacl_crypto_hash_ctx(out, m, n, NULL, 0);
+  return tweetnacl_crypto_hash_ctx(hash_idx, out, m, n, NULL, 0);
 }
 
 sv add(gf p[4],gf q[4])
@@ -315,8 +320,9 @@ int tweetnacl_crypto_sk_to_pk(u8 *pk, const u8 *sk)
 {
   u8 d[64];
   gf p[4];
-  if (find_hash("sha512") == -1) return CRYPT_INVALID_HASH;
-  tweetnacl_crypto_hash(d, sk, 32);
+  int err, hash_idx;
+  if ((err = ltc_hash_check_and_get_index(32, &hash_idx)) != CRYPT_OK) return err;
+  if ((err = tweetnacl_crypto_hash(hash_idx, d, sk, 32)) != CRYPT_OK) return err;
   d[0] &= 248;
   d[31] &= 127;
   d[31] |= 64;
@@ -400,10 +406,9 @@ int tweetnacl_crypto_sign(u8 *sm,u64 *smlen,const u8 *m,u64 mlen,const u8 *sk,co
   u8 d[64],h[64],r[64];
   i64 i,j,x[64];
   gf p[4];
-
-  if (find_hash("sha512") == -1) return CRYPT_INVALID_HASH;
-
-  tweetnacl_crypto_hash(d, sk, 32);
+  int err, hash_idx;
+  if ((err = ltc_hash_check_and_get_index(32, &hash_idx)) != CRYPT_OK) return err;
+  if ((err = tweetnacl_crypto_hash(hash_idx, d, sk, 32)) != CRYPT_OK) return err;
   d[0] &= 248;
   d[31] &= 127;
   d[31] |= 64;
@@ -412,13 +417,14 @@ int tweetnacl_crypto_sign(u8 *sm,u64 *smlen,const u8 *m,u64 mlen,const u8 *sk,co
   FOR(i,(i64)mlen) sm[64 + i] = m[i];
   FOR(i,32) sm[32 + i] = d[32 + i];
 
-  tweetnacl_crypto_hash_ctx(r, sm+32, mlen+32,ctx,cs);
+  err = tweetnacl_crypto_hash_ctx(hash_idx, r, sm+32, mlen+32,ctx,cs);
+  FOR(i,32) sm[i+32] = pk[i]; /* overwrite the secret prefix before any return */
+  if (err != CRYPT_OK) return err;
   reduce(r);
   scalarbase(p,r);
   pack(sm,p);
 
-  FOR(i,32) sm[i+32] = pk[i];
-  tweetnacl_crypto_hash_ctx(h,sm,mlen + 64,ctx,cs);
+  if ((err = tweetnacl_crypto_hash_ctx(hash_idx, h,sm,mlen + 64,ctx,cs)) != CRYPT_OK) return err;
   reduce(h);
 
   FOR(i,64) x[i] = 0;
@@ -470,9 +476,10 @@ int tweetnacl_crypto_sign_open(int *stat, u8 *m,u64 *mlen,const u8 *sm,u64 smlen
   u64 i;
   u8 s[32],t[32],h[64];
   gf p[4],q[4];
+  int err, hash_idx;
 
   *stat = 0;
-  if (find_hash("sha512") == -1) return CRYPT_INVALID_HASH;
+  if ((err = ltc_hash_check_and_get_index(smlen, &hash_idx)) != CRYPT_OK) return err;
   if (*mlen < smlen) return CRYPT_BUFFER_OVERFLOW;
   *mlen = -1;
   if (smlen < 64) return CRYPT_INVALID_ARG;
@@ -483,7 +490,10 @@ int tweetnacl_crypto_sign_open(int *stat, u8 *m,u64 *mlen,const u8 *sm,u64 smlen
   XMEMMOVE(m,sm,smlen);
   XMEMMOVE(s,m + 32,32);
   XMEMMOVE(m + 32,pk,32);
-  tweetnacl_crypto_hash_ctx(h,m,smlen,ctx,cs);
+  if ((err = tweetnacl_crypto_hash_ctx(hash_idx, h,m,smlen,ctx,cs)) != CRYPT_OK) {
+    zeromem(m, smlen);
+    return err;
+  }
   reduce(h);
   scalarmult(p,q,h);
 
@@ -506,7 +516,9 @@ int tweetnacl_crypto_sign_open(int *stat, u8 *m,u64 *mlen,const u8 *sm,u64 smlen
 
 int tweetnacl_crypto_ph(u8 *out,const u8 *msg,u64 msglen)
 {
-  return tweetnacl_crypto_hash(out, msg, msglen);
+  int err, hash_idx;
+  if ((err = ltc_hash_check_and_get_index(msglen, &hash_idx)) != CRYPT_OK) return err;
+  return tweetnacl_crypto_hash(hash_idx, out, msg, msglen);
 }
 
 #undef add

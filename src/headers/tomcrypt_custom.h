@@ -8,6 +8,13 @@
 #ifndef XMALLOC
 #define XMALLOC  malloc
 #endif
+/* glibc and MSVC CRT is known to handle malloc(0) with returning a valid pointer,
+ * so we don't have to use the special wrapper macro there.
+ * Still you could pre-define it yourself if you want to.
+ */
+#if (defined(__GLIBC__) || defined(_MSC_VER)) && !defined(XMALLOC0)
+#define XMALLOC0 XMALLOC
+#endif
 #ifndef XREALLOC
 #define XREALLOC realloc
 #endif

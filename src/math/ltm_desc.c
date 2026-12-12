@@ -7,8 +7,31 @@
 #ifdef LTM_DESC
 
 #include <tommath.h>
-#if !defined(PRIVATE_MP_WARRAY) && !defined(BN_MP_PRIME_IS_PRIME_C)
-#include <stdbool.h>
+
+/*
+ * mp_prime_is_prime() returns its result through a pointer whose type
+ * depends on the libtommath flavour we are built against:
+ *   - libtommath 1.x:                                int
+ *   - libtommath 2.x (C99, tommath.h includes <stdbool.h>): bool
+ *   - libtommath 2.x converted with `make c89`
+ *     (tommath_c89.h, no <stdbool.h>):              mp_bool (an enum)
+ * Passing a `bool` where an `int`/`mp_bool` is expected only works by
+ * accident on little-endian targets; on big-endian the result is always
+ * read as 0 and rand_prime() never terminates.
+ * <stdbool.h> is required to define __bool_true_false_are_defined, so
+ * its presence tells the C99 and the C89 build of libtommath apart.
+ */
+#if defined(PRIVATE_MP_WARRAY) || defined(BN_MP_PRIME_IS_PRIME_C)
+typedef int ltm_bool;
+#elif defined(__bool_true_false_are_defined)
+typedef bool ltm_bool;
+#else
+typedef mp_bool ltm_bool;
+#endif
+
+#ifndef SIZE_MAX
+/* SIZE_MAX needs <stdint.h>, which the C89 tommath.h does not include */
+#define SIZE_MAX ((size_t)-1)
 #endif
 
 static const struct {
@@ -444,11 +467,7 @@ static int exptmod(const void *a, const void *b, const void *c, void *d)
 static int isprime(const void *a, int b, int *c)
 {
    int err;
-#if defined(PRIVATE_MP_WARRAY) || defined(BN_MP_PRIME_IS_PRIME_C)
-   int res;
-#else
-   bool res;
-#endif
+   ltm_bool res;
    LTC_ARGCHK(a != NULL);
    LTC_ARGCHK(c != NULL);
    b = mp_prime_rabin_miller_trials(mp_count_bits(a));
