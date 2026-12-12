@@ -13,6 +13,7 @@ RUN apt-get update -qq && \
       git \
       lcov \
       libgmp-dev \
+      libsodium-dev \
       libtool-bin \
       llvm \
       make \
