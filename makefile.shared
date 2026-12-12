@@ -54,6 +54,8 @@ endif
 
 include makefile_include.mk
 
+LTC_EXTRALIBS += $(EXTRALIBS)
+
 ifneq ($(findstring -DLTM_DESC,$(LTC_CFLAGS)),)
 LTC_PKG_CONFIG_CFLAGS += -DLTM_DESC
 LTC_PKG_CONFIG_LIBS += -ltommath
@@ -90,13 +92,13 @@ src/ciphers/aes/aes_enc_desc.o: src/ciphers/aes/aes_desc.c
 	$(CC) $(LTC_CFLAGS) $(PIC) $(CPPFLAGS) -o $@ -c $<
 
 $(LIBNAME): $(OBJECTS)
-	$(CC) $(LTC_LDFLAGS) $(OBJECTS) $(EXTRALIBS) $(SHARED) -Wl,-soname,$(TARGET).$(VERSION_MAJOR) $(NO_UNDEFINED) -o $@
+	$(CC) $(LTC_LDFLAGS) $(OBJECTS) $(LTC_EXTRALIBS) $(SHARED) -Wl,-soname,$(TARGET).$(VERSION_MAJOR) $(NO_UNDEFINED) -o $@
 
 $(TARGET).$(VERSION_MAJOR) $(TARGET): $(LIBNAME)
 	ln -sf $< $@
 
 .bin/$(TEST): $(TARGET).$(VERSION_MAJOR) $(TARGET) $(TOBJECTS) .bin/.tag
-	$(CC) $(LTC_LDFLAGS) $(TOBJECTS) -L. -ltomcrypt $(EXTRALIBS) $(NO_UNDEFINED) -o $@
+	$(CC) $(LTC_LDFLAGS) $(TOBJECTS) -L. -ltomcrypt $(LTC_EXTRALIBS) $(NO_UNDEFINED) -o $@
 
 test: $(call print-help,test,Builds the library and the 'test' application to run all self-tests) .bin/$(TEST)
 	$(INSTALL_CMD) -m 755 bin.in $@
@@ -104,13 +106,16 @@ test: $(call print-help,test,Builds the library and the 'test' application to ru
 # build the demos from a template
 define DEMO_template
 .bin/$(1): demos/$(1).o $$(TARGET).$$(VERSION_MAJOR) $$(TARGET) .bin/.tag
-	$$(CC) $$(LTC_LDFLAGS) $$< -L. -ltomcrypt $$(EXTRALIBS) $(NO_UNDEFINED) -o $$@
+	$$(CC) $$(LTC_LDFLAGS) $$< -L. -ltomcrypt $$(LTC_EXTRALIBS) $(NO_UNDEFINED) -o $$@
 
 $(1): $(call print-help,$(1),Builds the library and the '$(1)' demo) .bin/$(1)
 	$$(INSTALL_CMD) -m 755 bin.in $(1)
 endef
 
 $(foreach demo, $(strip $(DEMOS)), $(eval $(call DEMO_template,$(demo))))
+
+libsodium-interop: LTC_EXTRALIBS := $(LTC_EXTRALIBS) -lsodium
+$(eval $(call DEMO_template,libsodium-interop))
 
 install: $(call print-help,install,Installs the library + headers + pkg-config file) .common_install
 	ln -sf $(LIBNAME) $(DESTDIR)/$(LIBPATH)/$(TARGET).$(VERSION_MAJOR)

@@ -32,6 +32,9 @@ else
   echo "hashsum okay"
 fi
 
+pdiv "libsodium-interop"
+./libsodium-interop
+
 pdiv "aesgcm"
 ./hashsum -a sha256 aesgcm > aesgcm.sha256sum
 ./aesgcm -e aesgcm aesgcm.enc0 "00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF"

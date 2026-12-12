@@ -91,6 +91,8 @@ endef
 
 $(foreach demo, $(strip $(DEMOS)), $(eval $(call DEMO_template,$(demo))))
 
+libsodium-interop: LTC_EXTRALIBS := $(LTC_EXTRALIBS) -lsodium
+$(eval $(call DEMO_template,libsodium-interop))
 
 #This rule installs the library and the header files. This must be run
 #as root in order to have a high enough permission to write to the correct
