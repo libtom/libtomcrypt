@@ -760,12 +760,7 @@ static int s_decode_openssh(struct get_char *g, ltc_pka_key *k, const password_c
       }
 
       if (XSTRCMP(opts.name, "none") != 0) {
-         if ((pw_ctx == NULL) || (pw_ctx->callback == NULL)) {
-            err = CRYPT_PW_CTX_MISSING;
-            goto cleanup;
-         }
-         if (pw_ctx->callback(&opts.pw.pw, &opts.pw.l, pw_ctx->userdata)) {
-            err = CRYPT_ERROR;
+         if ((err = password_read(&opts.pw, pw_ctx)) != CRYPT_OK) {
             goto cleanup;
          }
          tag = p + w;
