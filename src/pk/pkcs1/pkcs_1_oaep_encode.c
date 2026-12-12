@@ -35,7 +35,6 @@ int ltc_pkcs_1_oaep_encode(const unsigned char   *msg,    unsigned long msglen,
    if ((err = rsa_key_valid_op(LTC_PKCS1_ENCRYPT, &op_checked)) != CRYPT_OK) {
       return err;
    }
-
    hLen        = hash_descriptor[op_checked.hash_alg].hashsize;
    modulus_len = (modulus_bitlen >> 3) + (modulus_bitlen & 7 ? 1 : 0);
 
@@ -91,7 +90,7 @@ int ltc_pkcs_1_oaep_encode(const unsigned char   *msg,    unsigned long msglen,
    }
 
    /* now choose a random seed */
-   if (prng_descriptor[op_checked.params->wprng].read(seed, hLen, op_checked.params->prng) != hLen) {
+   if (params->prng->desc.read(seed, hLen, params->prng) != hLen) {
       err = CRYPT_ERROR_READPRNG;
       goto LBL_ERR;
    }

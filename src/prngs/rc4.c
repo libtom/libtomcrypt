@@ -36,6 +36,7 @@ int rc4_start(prng_state *prng)
    prng->u.rc4.s.x = 0;
    /* clear entropy (key) buffer */
    XMEMSET(&prng->u.rc4.s.buf, 0, sizeof(prng->u.rc4.s.buf));
+   prng->desc = rc4_desc;
    LTC_MUTEX_INIT(&prng->lock)
    return CRYPT_OK;
 }

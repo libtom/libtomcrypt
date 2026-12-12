@@ -256,6 +256,8 @@ int fortuna_start(prng_state *prng)
    }
    zeromem(prng->u.fortuna.IV, 16);
 
+   prng->desc = fortuna_desc;
+
    LTC_MUTEX_INIT(&prng->lock)
 
    return CRYPT_OK;

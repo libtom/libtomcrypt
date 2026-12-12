@@ -562,8 +562,8 @@ int pem_read(void **dest, unsigned long *len, struct pem_headers *hdr, struct ge
 
 /* tomcrypt_pk.h */
 
-int rand_bn_bits(void *N, int bits, prng_state *prng, int wprng);
-int rand_bn_upto(void *N, void *limit, prng_state *prng, int wprng);
+int rand_bn_bits(void *N, int bits, prng_state *prng);
+int rand_bn_upto(void *N, void *limit, prng_state *prng);
 
 int pk_get_oid(enum ltc_oid_id id, const char **st);
 int pk_get_pka_id(enum ltc_oid_id id, enum ltc_pka_id *pka);
@@ -619,13 +619,11 @@ typedef struct ltc_rsa_op_checked {
 int rsa_init(rsa_key *key);
 void rsa_shrink_key(rsa_key *key);
 int rsa_args_to_op_params(const unsigned char *lparam, unsigned long lparamlen,
-                          prng_state *prng, int prng_idx, int hash_idx,
+                          prng_state *prng, int hash_idx,
                           int padding, unsigned long saltlen,
                           ltc_rsa_op_parameters *params);
 int rsa_key_valid_op(ltc_rsa_op op, ltc_rsa_op_checked *params);
 int rsa_params_equal(const ltc_rsa_parameters *a, const ltc_rsa_parameters *b);
-int rsa_make_key_bn_e(prng_state *prng, int wprng, int size, void *e,
-                      rsa_key *key); /* used by op-tee */
 int rsa_import_pkcs1(const unsigned char *in, unsigned long inlen, rsa_key *key);
 int rsa_import_pkcs8_asn1(ltc_asn1_list *alg_id, ltc_asn1_list *priv_key, rsa_key *key);
 int rsa_import_spki(const unsigned char *in, unsigned long inlen, rsa_key *key);
@@ -643,6 +641,7 @@ int dh_import_pkcs8_asn1(ltc_asn1_list *alg_id, ltc_asn1_list *priv_key, dh_key 
 
 /* ---- ECC Routines ---- */
 #ifdef LTC_MECC
+int ltc_ecc_generate_key(prng_state *prng, ecc_key *key);
 int ecc_set_curve_from_mpis(void *a, void *b, void *prime, void *order, void *gx, void *gy, unsigned long cofactor, ecc_key *key);
 int ecc_copy_curve(const ecc_key *srckey, ecc_key *key);
 int ecc_set_curve_by_size(int size, ecc_key *key);
@@ -807,7 +806,7 @@ int tweetnacl_crypto_sign_open(
   const unsigned char *sm,unsigned long long smlen,
   const unsigned char *ctx, unsigned long long cs,
   const unsigned char *pk);
-int tweetnacl_crypto_sign_keypair(prng_state *prng, int wprng, unsigned char *pk,unsigned char *sk);
+int tweetnacl_crypto_sign_keypair(prng_state *prng, unsigned char *pk,unsigned char *sk);
 int tweetnacl_crypto_sk_to_pk(unsigned char *pk, const unsigned char *sk);
 int tweetnacl_crypto_scalarmult(unsigned char *q, const unsigned char *n, const unsigned char *p);
 int tweetnacl_crypto_scalarmult_base(unsigned char *q,const unsigned char *n);
@@ -841,7 +840,7 @@ int ec448_import_pkcs8_asn1(ltc_asn1_list *alg_id, ltc_asn1_list *priv_key,
                             enum ltc_oid_id id, curve448_key *key);
 int x448_import_pkcs8_asn1(ltc_asn1_list *alg_id, ltc_asn1_list *priv_key,
                            curve448_key *key);
-int ec448_keypair_internal(prng_state *prng, int wprng, unsigned char *pk, unsigned char *sk);
+int ec448_keypair_internal(prng_state *prng, unsigned char *pk, unsigned char *sk);
 int ec448_sk_to_pk_internal(unsigned char *pk, const unsigned char *sk);
 int ec448_sign_internal(unsigned char *sm, unsigned long long *smlen,
                         const unsigned char *m, unsigned long long mlen,
@@ -994,7 +993,6 @@ int ltc_pkcs_1_v1_5_encode(const unsigned char *msg,
                                            int  block_type,
                                  unsigned long  modulus_bitlen,
                                     prng_state *prng,
-                                           int  prng_idx,
                                  unsigned char *out,
                                  unsigned long *outlen);
 int ltc_pkcs_1_v1_5_decode(const unsigned char *msg,

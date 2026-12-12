@@ -17,7 +17,6 @@ int pkcs_1_test(void)
    unsigned long x, y, l1, l2, l3, i1, modlen;
    const unsigned char lparam[] = { 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 };
    ltc_rsa_op_parameters rsa_params = {
-                                       .wprng = find_prng("yarrow"),
                                        .prng = &yarrow_prng,
                                        .params.hash_idx = -1,
                                        .params.mgf1_hash_idx = -1,

@@ -111,6 +111,8 @@ int yarrow_start(prng_state *prng)
       return err;
    }
 
+   prng->desc = yarrow_desc;
+
    /* zero the memory used */
    zeromem(prng->u.yarrow.pool, sizeof(prng->u.yarrow.pool));
    LTC_MUTEX_INIT(&prng->lock)

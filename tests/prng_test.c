@@ -23,10 +23,21 @@ static unsigned long my_test_rng(unsigned char *buf, unsigned long len,
 int prng_test(void)
 {
    int           err = CRYPT_NOP;
-   int           x;
+   size_t        x;
    unsigned char buf[4096] = { 0 };
    unsigned long n, one;
    prng_state    nprng;
+
+   const char *prng_names[] = {
+                               "yarrow",
+                               "fortuna",
+                               "rc4",
+                               "chacha20",
+                               "sober128",
+                               "sprng",
+                               NULL
+   };
+   const struct ltc_prng_descriptor *prng_desc = NULL;
 
 #ifdef LTC_PRNG_ENABLE_LTC_RNG
    unsigned long before;
@@ -36,7 +47,7 @@ int prng_test(void)
 
    before = my_test_rng_read;
 
-   if ((err = rng_make_prng(128, find_prng("yarrow"), &nprng, NULL)) != CRYPT_OK) {
+   if ((err = rng_make_prng(128, &nprng, NULL)) != CRYPT_OK) {
       fprintf(stderr, "rng_make_prng with 'my_test_rng' failed: %s\n", error_to_string(err));
       exit(EXIT_FAILURE);
    }
@@ -51,33 +62,37 @@ int prng_test(void)
 #endif
 
    /* test prngs (test, import/export) */
-   for (x = 0; x < TAB_SIZE && prng_descriptor[x].name != NULL; x++) {
-      if(strstr(prng_descriptor[x].name, "no_prng") == prng_descriptor[x].name) continue;
-      DOX(prng_descriptor[x].test(), prng_descriptor[x].name);
-      DOX(prng_descriptor[x].start(&nprng), prng_descriptor[x].name);
-      DOX(prng_descriptor[x].add_entropy((unsigned char *)"helloworld12", 12, &nprng), prng_descriptor[x].name);
-      DOX(prng_descriptor[x].ready(&nprng), prng_descriptor[x].name);
+   for (x = 0; x < LTC_ARRAY_SIZE(prng_names) && prng_names[x] != NULL; x++) {
+      if (get_prng_descriptor(prng_names[x], &prng_desc) != CRYPT_OK) {
+         fprintf(stderr, "Skipped PRNG test of: %s\n", prng_names[x]);
+         continue;
+      }
+      DOX(prng_desc->start(&nprng), prng_desc->name);
+      DOX(nprng.desc.test(), nprng.desc.name);
+      DOX(nprng.desc.add_entropy((unsigned char *)"helloworld12", 12, &nprng), nprng.desc.name);
+      DOX(nprng.desc.ready(&nprng), nprng.desc.name);
       n = sizeof(buf);
-      if (strcmp(prng_descriptor[x].name, "sprng")) {
+      if (strcmp(nprng.desc.name, "sprng")) {
          one = 1;
-         if (prng_descriptor[x].pexport(buf, &one, &nprng) != CRYPT_BUFFER_OVERFLOW) {
-            fprintf(stderr, "Error testing pexport with a short buffer (%s)\n", prng_descriptor[x].name);
+         if (nprng.desc.pexport(buf, &one, &nprng) != CRYPT_BUFFER_OVERFLOW) {
+            fprintf(stderr, "Error testing pexport with a short buffer (%s)\n", nprng.desc.name);
             return CRYPT_ERROR;
          }
       }
-      DOX(prng_descriptor[x].pexport(buf, &n, &nprng), prng_descriptor[x].name);
-      prng_descriptor[x].done(&nprng);
-      DOX(prng_descriptor[x].pimport(buf, n, &nprng), prng_descriptor[x].name);
-      DOX(prng_descriptor[x].pimport(buf, sizeof(buf), &nprng), prng_descriptor[x].name); /* try to import larger data */
-      DOX(prng_descriptor[x].ready(&nprng), prng_descriptor[x].name);
-      if (prng_descriptor[x].read(buf, 100, &nprng) != 100) {
-         fprintf(stderr, "Error reading from imported PRNG (%s)!\n", prng_descriptor[x].name);
+      DOX(nprng.desc.pexport(buf, &n, &nprng), nprng.desc.name);
+      nprng.desc.done(&nprng);
+      DOX(nprng.desc.pimport(buf, n, &nprng), nprng.desc.name);
+      DOX(nprng.desc.pimport(buf, sizeof(buf), &nprng), nprng.desc.name); /* try to import larger data */
+      DOX(nprng.desc.ready(&nprng), nprng.desc.name);
+      if (nprng.desc.read(buf, 100, &nprng) != 100) {
+         fprintf(stderr, "Error reading from imported PRNG (%s)!\n", nprng.desc.name);
          return CRYPT_ERROR;
       }
-      prng_descriptor[x].done(&nprng);
+      nprng.desc.done(&nprng);
    }
 
-   if ((err = rng_make_prng(-1, find_prng("yarrow"), &nprng, NULL)) != CRYPT_OK) {
+   DO(yarrow_start(&nprng));
+   if ((err = rng_make_prng(-1, &nprng, NULL)) != CRYPT_OK) {
       fprintf(stderr, "rng_make_prng(-1,..) with 'yarrow' failed: %s\n", error_to_string(err));
    }
    DO(yarrow_done(&nprng));

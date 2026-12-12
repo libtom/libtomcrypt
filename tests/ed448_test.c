@@ -18,12 +18,11 @@ static int s_ed448_keygen_sign_verify(void)
    const unsigned char msg[] = "test message";
    unsigned char sig[114], pk_buf[57];
    unsigned long siglen, pklen;
-   int stat, prng_idx;
+   int stat;
 
-   prng_idx = find_prng("yarrow");
 
    /* keygen */
-   DO(ed448_make_key(&yarrow_prng, prng_idx, &key));
+   DO(ed448_make_key(&yarrow_prng, &key));
    ENSURE(key.type == PK_PRIVATE);
    ENSURE(key.pka == LTC_PKA_ED448);
 
@@ -433,13 +432,12 @@ static int s_ed448_compat_test(void)
    curve448_key priv, pub, imported;
    unsigned char buf[1024];
    unsigned long buflen;
-   int prng_idx = find_prng("yarrow");
 
    XMEMSET(&priv, 0, sizeof(priv));
    XMEMSET(&pub, 0, sizeof(pub));
    XMEMSET(&imported, 0, sizeof(imported));
 
-   DO(ed448_make_key(&yarrow_prng, prng_idx, &priv));
+   DO(ed448_make_key(&yarrow_prng, &priv));
 
    /* private PKCS#8 export -> import */
    buflen = sizeof(buf);

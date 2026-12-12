@@ -55,7 +55,7 @@ int rsa_encrypt_key_v2(const unsigned char   *in,     unsigned long  inlen,
     /* PKCS #1 v1.5 pad the key */
     x = *outlen;
     if ((err = ltc_pkcs_1_v1_5_encode(in, inlen, LTC_PKCS_1_EME,
-                                      modulus_bitlen, params->prng, params->wprng,
+                                      modulus_bitlen, params->prng,
                                       out, &x)) != CRYPT_OK) {
       return err;
     }

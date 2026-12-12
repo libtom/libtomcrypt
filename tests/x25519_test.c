@@ -200,13 +200,12 @@ static int s_x25519_compat_test(void)
    curve25519_key priv, pub, imported;
    unsigned char buf[1024];
    unsigned long buflen = sizeof(buf);
-   int prng_idx = find_prng("yarrow");
 
    XMEMSET(&priv, 0, sizeof(priv));
    XMEMSET(&pub, 0, sizeof(pub));
    XMEMSET(&imported, 0, sizeof(imported));
 
-   DO(x25519_make_key(&yarrow_prng, prng_idx, &priv));
+   DO(x25519_make_key(&yarrow_prng, &priv));
 
    DO(x25519_export(buf, &buflen, PK_PRIVATE | PK_STD, &priv));
    DO(x25519_import_pkcs8(buf, buflen, NULL, &imported));
@@ -238,12 +237,11 @@ static int s_x25519_zero_shared_secret_test(void)
    curve25519_key alice, bob, zero_pub;
    unsigned char shared[32], zeros[32];
    unsigned long len;
-   int prng_idx = find_prng("yarrow");
 
    zeromem(zeros, sizeof(zeros));
 
-   DO(x25519_make_key(&yarrow_prng, prng_idx, &alice));
-   DO(x25519_make_key(&yarrow_prng, prng_idx, &bob));
+   DO(x25519_make_key(&yarrow_prng, &alice));
+   DO(x25519_make_key(&yarrow_prng, &bob));
 
    len = sizeof(shared);
    DO(x25519_shared_secret(&alice, &bob, shared, &len));

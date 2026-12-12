@@ -64,8 +64,8 @@ extern const unsigned char ltc_openssl_public_rsa[];
 extern const unsigned long ltc_openssl_public_rsa_sz;
 
 #ifdef LTC_PKCS_1
-struct ltc_prng_descriptor* no_prng_desc_get(void);
-void no_prng_desc_free(struct ltc_prng_descriptor*);
+prng_state* no_prng_desc_get(void);
+void no_prng_desc_free(prng_state*);
 #endif
 
 #endif

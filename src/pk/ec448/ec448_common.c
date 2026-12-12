@@ -650,13 +650,11 @@ int ec448_sk_to_pk_internal(unsigned char *pk, const unsigned char *sk)
 /**
    Generate Ed448 keypair
 */
-int ec448_keypair_internal(prng_state *prng, int wprng, unsigned char *pk, unsigned char *sk)
+int ec448_keypair_internal(prng_state *prng, unsigned char *pk, unsigned char *sk)
 {
    int err;
 
-   if ((err = prng_is_valid(wprng)) != CRYPT_OK) return err;
-
-   if (prng_descriptor[wprng].read(sk, 57, prng) != 57) {
+   if (prng->desc.read(sk, 57, prng) != 57) {
       return CRYPT_ERROR_READPRNG;
    }
 
