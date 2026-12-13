@@ -79,7 +79,7 @@ int slhdsa_import(const unsigned char *in, unsigned long inlen, slhdsa_key *key)
    for (i = 0; i < LTC_ARRAY_SIZE(s_slhdsa_oid_map); ++i) {
       pub_len = max_pub_len;
       err = x509_decode_subject_public_key_info(in, inlen, s_slhdsa_oid_map[i].oid,
-                                                pub, &pub_len,
+                                                pub, &pub_len, 0,
                                                 LTC_ASN1_EOL, NULL, 0uL);
       if (err == CRYPT_OK) {
          err = slhdsa_import_raw(pub, pub_len, PK_PUBLIC, s_slhdsa_oid_map[i].alg, key);
