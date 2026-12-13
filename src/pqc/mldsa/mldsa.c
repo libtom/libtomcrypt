@@ -1385,73 +1385,60 @@ typedef struct {
    mldsa_polyveck s2, t0;
 } mldsa_sk_vecs;
 
-/* absorb tr || domain || ctxlen || ctx, everything of mu that comes before the message (domain 0, ML-DSA)
-   or before OID || PH(M) (domain 1, HashML-DSA) */
-static int s_mldsa_mu_start(hash_state *state,
-                            const unsigned char tr[MLDSA_TRBYTES], int domain,
-                            const unsigned char *ctx, unsigned long ctxlen)
+/* Initialize SHAKE256 with tr || domain || ctxlen || ctx and the DER pre-hash OID for HashML-DSA.
+   The sign_hash and verify_hash entry points supply PH(M) and skip the inner hash. */
+static int s_mldsa_mu_start(mldsa_mu_state *st, const unsigned char tr[MLDSA_TRBYTES],
+                            const unsigned char *ctx, unsigned long ctxlen, int ph, int prehashed)
 {
+   const unsigned char *oid;
+   unsigned long oidlen;
    unsigned char pre[2];
    int err;
 
-   pre[0] = (unsigned char)domain;
+   pre[0] = (unsigned char)(ph != 0);
    pre[1] = (unsigned char)ctxlen;
 
-   if ((err = sha3_shake_init(state, 256)) != CRYPT_OK) return err;
-   if ((err = sha3_shake_process(state, tr, MLDSA_TRBYTES)) != CRYPT_OK) return err;
-   if ((err = sha3_shake_process(state, pre, sizeof(pre))) != CRYPT_OK) return err;
-   /* ctx may be NULL when empty, the hashes reject NULL */
+   if ((err = sha3_shake_init(&st->shake, 256)) != CRYPT_OK) return err;
+   if ((err = sha3_shake_process(&st->shake, tr, MLDSA_TRBYTES)) != CRYPT_OK) return err;
+   if ((err = sha3_shake_process(&st->shake, pre, sizeof(pre))) != CRYPT_OK) return err;
    if (ctxlen > 0) {
-      if ((err = sha3_shake_process(state, ctx, ctxlen)) != CRYPT_OK) return err;
+      if ((err = sha3_shake_process(&st->shake, ctx, ctxlen)) != CRYPT_OK) return err;
+   }
+   if (ph != 0) {
+      if ((err = pqc_prehash_oid_der(ph, &oid, &oidlen)) != CRYPT_OK) return err;
+      if ((err = sha3_shake_process(&st->shake, oid, oidlen)) != CRYPT_OK) return err;
    }
 
+   st->ph = prehashed ? 0 : ph;
+   if (st->ph != 0) {
+      if ((err = pqc_prehash_init(st->ph, &st->prehash)) != CRYPT_OK) return err;
+   }
+   st->active = 1;
    return CRYPT_OK;
 }
 
-/* mu = SHAKE256(tr || M', 64). ML-DSA has M' = 0x00 || ctxlen || ctx || msg (FIPS 204 5.2), HashML-DSA has
-   M' = 0x01 || ctxlen || ctx || OID || PH(msg) (FIPS 204 5.4.1). With prehashed set, msg is PH(M) from the caller. */
+/* Signing has tr in the private key. Verification has computed it from the public key. */
 static int s_mldsa_compute_mu(unsigned char mu[MLDSA_CRHBYTES],
                               const unsigned char tr[MLDSA_TRBYTES],
                               const unsigned char *msg, unsigned long msglen,
                               const unsigned char *ctx, unsigned long ctxlen,
                               int alg, int prehashed)
 {
-   unsigned char phm[64]; /* SHA-512 is the largest pre-hash */
-   const unsigned char *oid = NULL;
-   unsigned long oidlen = 0, phmlen;
-   hash_state state;
+   mldsa_mu_state st;
+   unsigned long phlen, mulen = MLDSA_CRHBYTES;
    int err, ph = s_mldsa_hash_mode(alg);
 
-   if (ph == 0) {
-      /* a pure parameter set has no pre-hash, so there is no digest to take */
-      if (prehashed) { err = CRYPT_PK_INVALID_TYPE; goto LBL_ERR; }
-      if ((err = s_mldsa_mu_start(&state, tr, 0, ctx, ctxlen)) != CRYPT_OK) goto LBL_ERR;
-      /* msg may be NULL when empty, the hashes reject NULL */
-      if (msglen > 0) {
-         if ((err = sha3_shake_process(&state, msg, msglen)) != CRYPT_OK) goto LBL_ERR;
-      }
+   if (prehashed) {
+      if (ph == 0) return CRYPT_PK_INVALID_TYPE;
+      if ((err = pqc_prehash_size(ph, &phlen)) != CRYPT_OK) return err;
+      if (msglen != phlen) return CRYPT_INVALID_ARG;
    }
-   else {
-      if ((err = pqc_prehash_oid_der(ph, &oid, &oidlen)) != CRYPT_OK) goto LBL_ERR;
-      if (prehashed) {
-         if ((err = pqc_prehash_size(ph, &phmlen)) != CRYPT_OK) goto LBL_ERR;
-         /* PH(M) has one fixed length per pre-hash, a digest of any other length was made with the wrong function */
-         if (msglen != phmlen) { err = CRYPT_INVALID_ARG; goto LBL_ERR; }
-      }
-      else {
-         phmlen = sizeof(phm);
-         if ((err = pqc_prehash(ph, msg, msglen, phm, &phmlen)) != CRYPT_OK) goto LBL_ERR;
-         msg = phm;
-      }
-      if ((err = s_mldsa_mu_start(&state, tr, 1, ctx, ctxlen)) != CRYPT_OK) goto LBL_ERR;
-      if ((err = sha3_shake_process(&state, oid, oidlen)) != CRYPT_OK) goto LBL_ERR;
-      if ((err = sha3_shake_process(&state, msg, phmlen)) != CRYPT_OK) goto LBL_ERR;
-   }
-   err = sha3_shake_done(&state, mu, MLDSA_CRHBYTES);
+   if ((err = s_mldsa_mu_start(&st, tr, ctx, ctxlen, ph, prehashed)) != CRYPT_OK) goto LBL_ERR;
+   if ((err = mldsa_mu_process(&st, msg, msglen)) != CRYPT_OK) goto LBL_ERR;
+   return mldsa_mu_done(&st, mu, &mulen);
 
 LBL_ERR:
-   zeromem(&state.sha3, sizeof(state.sha3));
-   zeromem(phm, sizeof(phm));
+   zeromem(&st, sizeof(st));
    return err;
 }
 
@@ -2250,7 +2237,7 @@ int mldsa_sign_hash_ex(const unsigned char *hash, unsigned long  hashlen,
 /**
    Sign an externally computed message representative mu with ML-DSA (FIPS 204 6.2, Algorithm 7 line 6).
 
-   Like mldsa_sign(), but takes mu from mldsa_compute_mu() or mldsa_init_mu() instead of the message,
+   Like mldsa_sign(), but takes mu from mldsa_compute_mu() or mldsa_mu_done() instead of the message,
    so the message can be hashed in pieces or by another component.
    @param mu       The 64-byte message representative
    @param mulen    Length of mu in bytes; must equal 64
@@ -2321,13 +2308,23 @@ int mldsa_sign_ex_mu(const unsigned char *mu,  unsigned long  mulen,
    return s_sign_internal(sig, siglen, mu, rnd, key->sk, &p);
 }
 
+static int s_mldsa_mu_check_inputs(const unsigned char *ctx, unsigned long ctxlen, const mldsa_key *key)
+{
+   mldsa_params p;
+   LTC_ARGCHK(ctx != NULL || ctxlen == 0);
+   LTC_ARGCHK(key != NULL);
+
+   if (ctxlen > LTC_PQC_CTX_MAX_BYTES) return CRYPT_INVALID_ARG;
+   return s_mldsa_key_valid(key, 0, &p);
+}
+
 /**
    Compute the ML-DSA message representative mu (FIPS 204 6.2, Algorithm 7 line 6).
 
    mu = SHAKE256(tr || 0x00 || ctxlen || ctx || msg, 64), where tr = SHAKE256(pk, 64).
    For a HashML-DSA key it is mu = SHAKE256(tr || 0x01 || ctxlen || ctx || OID || PH(msg), 64).
    Pass the result to mldsa_sign_mu(), mldsa_sign_ex_mu() or mldsa_verify_mu().
-   Use mldsa_init_mu() if the message is not available in one piece.
+   Use mldsa_mu_init() if the message is not available in one piece.
    @param mu       [out] The message representative
    @param mulen    [in/out] Max size and resulting size of mu; must be at least 64
    @param msg      The message
@@ -2342,70 +2339,102 @@ int mldsa_compute_mu(unsigned char *mu,  unsigned long *mulen,
                      const unsigned char *ctx, unsigned long ctxlen,
                      const mldsa_key     *key)
 {
-   mldsa_params p;
-   unsigned char tr[MLDSA_TRBYTES];
+   mldsa_mu_state st;
    int err;
 
    LTC_ARGCHK(mu    != NULL);
    LTC_ARGCHK(mulen != NULL);
    LTC_ARGCHK(msg   != NULL || msglen == 0);
-   LTC_ARGCHK(ctx   != NULL || ctxlen == 0);
-   LTC_ARGCHK(key   != NULL);
 
-   if (ctxlen > LTC_PQC_CTX_MAX_BYTES) return CRYPT_INVALID_ARG;
+   if (*mulen < LTC_MLDSA_MU_BYTES) {
+      if ((err = s_mldsa_mu_check_inputs(ctx, ctxlen, key)) != CRYPT_OK) return err;
+      *mulen = LTC_MLDSA_MU_BYTES;
+      return CRYPT_BUFFER_OVERFLOW;
+   }
+   if ((err = mldsa_mu_init(&st, ctx, ctxlen, key)) != CRYPT_OK) return err;
+   if ((err = mldsa_mu_process(&st, msg, msglen)) != CRYPT_OK) return err;
+   return mldsa_mu_done(&st, mu, mulen);
+}
 
-   if ((err = s_mldsa_key_valid(key, 0, &p)) != CRYPT_OK) return err;
-   if (*mulen < MLDSA_CRHBYTES) { *mulen = MLDSA_CRHBYTES; return CRYPT_BUFFER_OVERFLOW; }
+/**
+   Start computing mu for a pure ML-DSA or HashML-DSA key. Only this call needs the key and context.
+   @param st       [out] Stream state
+   @param ctx      Optional context string (can be NULL if ctxlen is 0)
+   @param ctxlen   Length of the context string (max 255 bytes per FIPS 204)
+   @param key      The key used to sign or verify, public or private
+   @return CRYPT_OK if successful, CRYPT_INVALID_HASH if the required pre-hash is unavailable
+*/
+int mldsa_mu_init(mldsa_mu_state *st,
+                  const unsigned char *ctx, unsigned long ctxlen,
+                  const mldsa_key     *key)
+{
+   unsigned char tr[MLDSA_TRBYTES];
+   int err;
 
-   /* tr is computed from pk, so a public key works too */
-   if ((err = s_shake256(tr, MLDSA_TRBYTES, key->pk, p.pk_bytes)) != CRYPT_OK) goto LBL_ERR;
-   if ((err = s_mldsa_compute_mu(mu, tr, msg, msglen, ctx, ctxlen, key->alg, 0)) != CRYPT_OK) goto LBL_ERR;
-
-   *mulen = MLDSA_CRHBYTES;
-   err = CRYPT_OK;
-
-LBL_ERR:
+   LTC_ARGCHK(st != NULL);
+   st->active = 0;
+   if ((err = s_mldsa_mu_check_inputs(ctx, ctxlen, key)) != CRYPT_OK) return err;
+   if ((err = s_shake256(tr, sizeof(tr), key->pk, key->pklen)) == CRYPT_OK) {
+      err = s_mldsa_mu_start(st, tr, ctx, ctxlen, s_mldsa_hash_mode(key->alg), 0);
+   }
    zeromem(tr, sizeof(tr));
    return err;
 }
 
 /**
-   Start the incremental computation of the ML-DSA message representative mu.
-
-   Absorbs tr || 0x00 || ctxlen || ctx, everything of mu that comes before the message. Then feed the
-   message with sha3_shake_process(md, ...) in as many pieces as needed and get mu with
-   sha3_shake_done(md, mu, LTC_MLDSA_MU_BYTES). The result is the same as from mldsa_compute_mu().
-   A HashML-DSA key hashes the message with its pre-hash and not into mu, use mldsa_sign_hash() for it.
-   @param md       [out] The hash state to set up
-   @param ctx      Optional context string (can be NULL if ctxlen is 0)
-   @param ctxlen   Length of the context string (max 255 bytes per FIPS 204)
-   @param key      The key used to sign or verify, public or private
-   @return CRYPT_OK if successful, CRYPT_PK_INVALID_TYPE for a HashML-DSA key
+   Add message bytes to an ML-DSA mu stream.
+   @param st       Active stream
+   @param in       Message chunk (can be NULL if inlen is 0)
+   @param inlen    Length of the chunk
+   @return CRYPT_OK if successful
 */
-int mldsa_init_mu(hash_state *md,
-                  const unsigned char *ctx, unsigned long ctxlen,
-                  const mldsa_key     *key)
+int mldsa_mu_process(mldsa_mu_state *st, const unsigned char *in, unsigned long inlen)
 {
-   mldsa_params p;
-   unsigned char tr[MLDSA_TRBYTES];
    int err;
 
-   LTC_ARGCHK(md  != NULL);
-   LTC_ARGCHK(ctx != NULL || ctxlen == 0);
-   LTC_ARGCHK(key != NULL);
+   LTC_ARGCHK(st != NULL);
+   LTC_ARGCHK(in != NULL || inlen == 0);
+   if (!st->active) return CRYPT_INVALID_ARG;
+   if (inlen == 0) return CRYPT_OK;
 
-   if (ctxlen > LTC_PQC_CTX_MAX_BYTES) return CRYPT_INVALID_ARG;
+   if (st->ph != 0) err = pqc_prehash_process(st->ph, &st->prehash, in, inlen);
+   else             err = sha3_shake_process(&st->shake, in, inlen);
+   if (err != CRYPT_OK) zeromem(st, sizeof(*st));
+   return err;
+}
 
-   if ((err = s_mldsa_key_valid(key, 0, &p)) != CRYPT_OK) return err;
-   /* with HashML-DSA the caller would have to feed PH(M) and not the message, too easy to get wrong */
-   if (s_mldsa_hash_mode(key->alg) != 0) return CRYPT_PK_INVALID_TYPE;
+/**
+   Finish an ML-DSA mu stream. A short output buffer leaves the stream active for retry.
+   @param st       Active stream, consumed on success
+   @param mu       [out] Message representative
+   @param mulen    [in/out] Capacity of mu on entry, required or written length on return
+   @return CRYPT_OK if successful, CRYPT_BUFFER_OVERFLOW if mu is too small
+*/
+int mldsa_mu_done(mldsa_mu_state *st, unsigned char *mu, unsigned long *mulen)
+{
+   unsigned char digest[64];
+   unsigned long digestlen = sizeof(digest);
+   int err;
 
-   /* tr is computed from pk, so a public key works too */
-   if ((err = s_shake256(tr, MLDSA_TRBYTES, key->pk, p.pk_bytes)) == CRYPT_OK) {
-      err = s_mldsa_mu_start(md, tr, 0, ctx, ctxlen);
+   LTC_ARGCHK(st    != NULL);
+   LTC_ARGCHK(mu    != NULL);
+   LTC_ARGCHK(mulen != NULL);
+   if (!st->active) return CRYPT_INVALID_ARG;
+   if (*mulen < LTC_MLDSA_MU_BYTES) {
+      *mulen = LTC_MLDSA_MU_BYTES;
+      return CRYPT_BUFFER_OVERFLOW;
    }
 
-   zeromem(tr, sizeof(tr));
+   if (st->ph != 0) {
+      if ((err = pqc_prehash_done(st->ph, &st->prehash, digest, &digestlen)) != CRYPT_OK) goto LBL_DONE;
+      if ((err = sha3_shake_process(&st->shake, digest, digestlen)) != CRYPT_OK) goto LBL_DONE;
+   }
+   err = sha3_shake_done(&st->shake, mu, LTC_MLDSA_MU_BYTES);
+   if (err == CRYPT_OK) *mulen = LTC_MLDSA_MU_BYTES;
+
+LBL_DONE:
+   zeromem(digest, sizeof(digest));
+   zeromem(st, sizeof(*st));
    return err;
 }
 

@@ -134,6 +134,12 @@ typedef struct mldsa_key {
    int has_seed;
 } mldsa_key;
 
+/** Incremental ML-DSA message representative, initialized by mldsa_mu_init(). */
+typedef struct {
+   hash_state shake, prehash;
+   int ph, active;
+} mldsa_mu_state;
+
 int mldsa_make_key(prng_state *prng, int wprng, int alg, mldsa_key *key);
 int mldsa_make_key_from_seed(int alg, const unsigned char *seed, unsigned long seedlen, mldsa_key *key);
 void mldsa_free(mldsa_key *key);
@@ -186,10 +192,11 @@ int mldsa_compute_mu(      unsigned char *mu,  unsigned long *mulen,
                      const unsigned char *ctx, unsigned long  ctxlen,
                      const mldsa_key     *key);
 
-/* incremental mu: mldsa_init_mu(), then sha3_shake_process() per piece, then sha3_shake_done(md, mu, LTC_MLDSA_MU_BYTES) */
-int mldsa_init_mu(hash_state *md,
+int mldsa_mu_init(mldsa_mu_state *st,
                   const unsigned char *ctx, unsigned long ctxlen,
                   const mldsa_key     *key);
+int mldsa_mu_process(mldsa_mu_state *st, const unsigned char *in, unsigned long inlen);
+int mldsa_mu_done(mldsa_mu_state *st, unsigned char *mu, unsigned long *mulen);
 
 int mldsa_verify_mu(const unsigned char *sig, unsigned long  siglen,
                     const unsigned char *mu,  unsigned long  mulen,

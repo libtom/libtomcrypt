@@ -1126,7 +1126,7 @@ static int s_mldsa_mu_test(int alg)
    unsigned char rnd[LTC_MLDSA_RND_BYTES], pk[2600];
    unsigned char *sig, *sig2;
    unsigned long mulen, mu2len, pklen, siglen, sig2len, sig_sz, i, n;
-   hash_state md;
+   mldsa_mu_state st;
    int stat, prng_idx = find_prng("yarrow");
 
    XMEMSET(&key, 0, sizeof(key));
@@ -1160,14 +1160,20 @@ static int s_mldsa_mu_test(int alg)
                     CRYPT_INVALID_ARG);
 
    /* the incremental form gives the same mu however the message is cut, from the public key too */
-   DO(mldsa_init_mu(&md, ctx, sizeof(ctx) - 1, &pub));
+   DO(mldsa_mu_init(&st, ctx, sizeof(ctx) - 1, &pub));
+   DO(mldsa_mu_process(&st, NULL, 0));
    for (i = 0; i < sizeof(msg); i += n) {
       n = sizeof(msg) - i < 7 ? sizeof(msg) - i : 7;
-      DO(sha3_shake_process(&md, msg + i, n));
+      DO(mldsa_mu_process(&st, msg + i, n));
    }
-   DO(sha3_shake_done(&md, mu2, sizeof(mu2)));
-   COMPARE_TESTVECTOR(mu2, sizeof(mu2), mu, mulen, "ML-DSA incremental mu", alg);
-   SHOULD_FAIL_WITH(mldsa_init_mu(&md, ctx, LTC_PQC_CTX_MAX_BYTES + 1uL, &key), CRYPT_INVALID_ARG);
+   mu2len = sizeof(mu2) - 1;
+   SHOULD_FAIL_WITH(mldsa_mu_done(&st, mu2, &mu2len), CRYPT_BUFFER_OVERFLOW);
+   ENSURE(mu2len == LTC_MLDSA_MU_BYTES);
+   DO(mldsa_mu_done(&st, mu2, &mu2len));
+   COMPARE_TESTVECTOR(mu2, mu2len, mu, mulen, "ML-DSA incremental mu", alg);
+   SHOULD_FAIL_WITH(mldsa_mu_done(&st, mu2, &mu2len), CRYPT_INVALID_ARG);
+   SHOULD_FAIL_WITH(mldsa_mu_process(&st, msg, sizeof(msg)), CRYPT_INVALID_ARG);
+   SHOULD_FAIL_WITH(mldsa_mu_init(&st, ctx, LTC_PQC_CTX_MAX_BYTES + 1uL, &key), CRYPT_INVALID_ARG);
 
    /* signing through mu is the same operation as signing the message */
    siglen = sig_sz;
@@ -1206,9 +1212,10 @@ static int s_mldsa_mu_test(int alg)
    /* an empty message with no context is allowed and is still bound by mu */
    mulen = sizeof(mu);
    DO(mldsa_compute_mu(mu, &mulen, NULL, 0, NULL, 0, &key));
-   DO(mldsa_init_mu(&md, NULL, 0, &key));
-   DO(sha3_shake_done(&md, mu2, sizeof(mu2)));
-   COMPARE_TESTVECTOR(mu2, sizeof(mu2), mu, mulen, "ML-DSA incremental mu, empty message", alg);
+   DO(mldsa_mu_init(&st, NULL, 0, &key));
+   mu2len = sizeof(mu2);
+   DO(mldsa_mu_done(&st, mu2, &mu2len));
+   COMPARE_TESTVECTOR(mu2, mu2len, mu, mulen, "ML-DSA incremental mu, empty message", alg);
    siglen = sig_sz;
    DO(mldsa_sign_ex_mu(mu, mulen, sig, &siglen, rnd, sizeof(rnd), &key));
    stat = 0;
@@ -1223,15 +1230,15 @@ static int s_mldsa_mu_test(int alg)
 }
 
 
-/* The incremental mu against a NIST vector: mldsa_init_mu(), the message through the SHAKE API and a deterministic signature
-   over the result have to reproduce the ACVP signature, and so does the one-shot mldsa_sign_ex(). */
+/* Both the streamed mu and the one-shot message must reproduce the deterministic ACVP signature. */
 static int s_mldsa_acvp_mu_test(void)
 {
    mldsa_key key;
+   mldsa_mu_state st;
    hash_state md;
    unsigned char sk[2600], ctx[LTC_PQC_CTX_MAX_BYTES], msg[8], rnd[LTC_MLDSA_RND_BYTES], mu[LTC_MLDSA_MU_BYTES];
    unsigned char sig[2500], digest[32], expected[32];
-   unsigned long sklen, ctxlen, msglen, siglen, explen;
+   unsigned long sklen, ctxlen, msglen, siglen, explen, mulen = sizeof(mu);
 
    sklen = sizeof(sk);
    DO(s_decode_hex(mldsa_44_acvp_sk_hex, sk, &sklen));
@@ -1245,11 +1252,11 @@ static int s_mldsa_acvp_mu_test(void)
 
    DO(mldsa_import_raw(sk, sklen, PK_PRIVATE, LTC_MLDSA_44, &key));
 
-   DO(mldsa_init_mu(&md, ctx, ctxlen, &key));
-   DO(sha3_shake_process(&md, msg, msglen));
-   DO(sha3_shake_done(&md, mu, sizeof(mu)));
+   DO(mldsa_mu_init(&st, ctx, ctxlen, &key));
+   DO(mldsa_mu_process(&st, msg, msglen));
+   DO(mldsa_mu_done(&st, mu, &mulen));
    siglen = sizeof(sig);
-   DO(mldsa_sign_ex_mu(mu, sizeof(mu), sig, &siglen, rnd, sizeof(rnd), &key));
+   DO(mldsa_sign_ex_mu(mu, mulen, sig, &siglen, rnd, sizeof(rnd), &key));
    DO(sha3_256_init(&md));
    DO(sha3_process(&md, sig, siglen));
    DO(sha3_done(&md, digest));
@@ -1318,6 +1325,7 @@ static int s_mldsa_hash_test(void)
    };
    const int alg = LTC_MLDSA_HASH_44_WITH_SHA512;
    mldsa_key key, pure, imported;
+   mldsa_mu_state st;
    hash_state md;
    unsigned char sk[2600], msg[1200], ctx[LTC_PQC_CTX_MAX_BYTES], rnd[LTC_MLDSA_RND_BYTES], ph[64], mu[LTC_MLDSA_MU_BYTES];
    unsigned char sig[2500], sig2[2500], digest[32], expected[32], der[2700];
@@ -1386,17 +1394,18 @@ static int s_mldsa_hash_test(void)
    DO(mldsa_verify_hash(sig, siglen, ph, sizeof(ph), ctx, ctxlen - 1, &stat, &key));
    ENSURE(stat == 0);
 
-   /* mu of a HashML-DSA key covers the pre-hash, so the external mu functions work for it too */
+   /* Stream the ACVP message in pieces and sign mu with the vector's randomness. */
    mulen = sizeof(mu);
-   DO(mldsa_compute_mu(mu, &mulen, msg, msglen, ctx, ctxlen, &key));
+   DO(mldsa_mu_init(&st, ctx, ctxlen, &key));
+   DO(mldsa_mu_process(&st, msg, 100));
+   DO(mldsa_mu_process(&st, msg + 100, msglen - 100));
+   DO(mldsa_mu_done(&st, mu, &mulen));
    sig2len = sizeof(sig2);
    DO(mldsa_sign_ex_mu(mu, mulen, sig2, &sig2len, rnd, rndlen, &key));
    COMPARE_TESTVECTOR(sig2, sig2len, sig, siglen, "HashML-DSA sign via external mu", 0);
    stat = 0;
    DO(mldsa_verify_mu(sig, siglen, mu, mulen, &stat, &key));
    ENSURE(stat == 1);
-   /* but the incremental mu would need PH(M) and not the message, the digest functions are there for that */
-   SHOULD_FAIL_WITH(mldsa_init_mu(&md, ctx, ctxlen, &key), CRYPT_PK_INVALID_TYPE);
 
    /* PH(M) has exactly one length */
    sig2len = sizeof(sig2);
@@ -1666,6 +1675,9 @@ int pqc_mldsa_test(void)
    DO(s_mldsa_acvp_mu_test());
 #ifdef LTC_SHA512
    DO(s_mldsa_hash_test());
+   DO(s_mldsa_mu_test(LTC_MLDSA_HASH_44_WITH_SHA512));
+   DO(s_mldsa_mu_test(LTC_MLDSA_HASH_65_WITH_SHA512));
+   DO(s_mldsa_mu_test(LTC_MLDSA_HASH_87_WITH_SHA512));
    DO(s_mldsa_sign_verify(LTC_MLDSA_HASH_44_WITH_SHA512));
    DO(s_mldsa_sign_verify(LTC_MLDSA_HASH_65_WITH_SHA512));
    DO(s_mldsa_sign_verify(LTC_MLDSA_HASH_87_WITH_SHA512));
