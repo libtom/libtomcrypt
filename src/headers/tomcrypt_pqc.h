@@ -281,6 +281,12 @@ typedef struct slhdsa_key {
    unsigned long  sklen;
 } slhdsa_key;
 
+/** Incremental HashSLH-DSA message pre-hash, initialized by slhdsa_prehash_init(). */
+typedef struct {
+   hash_state md;
+   int ph; /* selected pre-hash, zero when inactive */
+} slhdsa_prehash_state;
+
 int slhdsa_make_key(prng_state *prng, int wprng, int alg, slhdsa_key *key);
 int slhdsa_make_key_from_seed(int alg, const unsigned char *seed, unsigned long seedlen, slhdsa_key *key);
 void slhdsa_free(slhdsa_key *key);
@@ -336,9 +342,9 @@ int slhdsa_verify_hash(const unsigned char *sig,  unsigned long  siglen,
                        const slhdsa_key    *key);
 
 /* computes the digest for the functions above with the pre-hash that alg, one of the LTC_SLHDSA_HASH_ parameter sets, names */
-int slhdsa_prehash_init(hash_state *md, int alg);
-int slhdsa_prehash_process(hash_state *md, int alg, const unsigned char *in, unsigned long inlen);
-int slhdsa_prehash_done(hash_state *md, int alg, unsigned char *out, unsigned long *outlen);
+int slhdsa_prehash_init(slhdsa_prehash_state *st, int alg);
+int slhdsa_prehash_process(slhdsa_prehash_state *st, const unsigned char *in, unsigned long inlen);
+int slhdsa_prehash_done(slhdsa_prehash_state *st, unsigned char *out, unsigned long *outlen);
 
 int slhdsa_get_sizes(int alg,
                      unsigned long *public_key_sz,

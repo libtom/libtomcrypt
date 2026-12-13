@@ -8353,37 +8353,37 @@ anywhere else.
 
 \index{slhdsa\_prehash\_init()}\index{slhdsa\_prehash\_process()}\index{slhdsa\_prehash\_done()}
 \begin{verbatim}
-int slhdsa_prehash_init(hash_state *md, int alg);
-int slhdsa_prehash_process(hash_state *md, int alg,
+int slhdsa_prehash_init(slhdsa_prehash_state *st, int alg);
+int slhdsa_prehash_process(slhdsa_prehash_state *st,
                            const unsigned char *in, unsigned long inlen);
-int slhdsa_prehash_done(hash_state *md, int alg,
+int slhdsa_prehash_done(slhdsa_prehash_state *st,
                         unsigned char *out, unsigned long *outlen);
 \end{verbatim}
 
 These functions compute the digest with the pre-hash from the table above, chosen by \textit{alg}, so
 the caller needs neither the table nor the output lengths of the two XOFs.
-\textit{alg} is the HashSLH-DSA parameter set, usually the \textit{alg} member of the key. It has to be
-the same in all three calls, because the hash state does not record which hash it holds.
-Only the parameter set is needed and not the key, so the message can be hashed before the key is loaded.
+\code{slhdsa\_prehash\_init()} records the pre-hash selected by the HashSLH-DSA parameter set
+in \textit{st}. A caller can start hashing as soon as it knows the parameter set, even before loading the key.
 \code{slhdsa\_prehash\_process()} can be called any number of times.
 On entry \textit{*outlen} is the size of \textit{out}, on exit it is the length of the digest (32 or 64),
 which is the \textit{hashlen} that \code{slhdsa\_sign\_hash()} and \code{slhdsa\_verify\_hash()} take.
 A Pure SLH-DSA parameter set returns \code{CRYPT\_INVALID\_ARG}, and a too small \textit{out} returns
 \code{CRYPT\_BUFFER\_OVERFLOW} with \textit{*outlen} set to the required size.
+The caller can retry with a larger buffer. A successful \code{slhdsa\_prehash\_done()} consumes the state.
 A component that hashes the message without these functions has to use the function from the table.
 
 \begin{small}
 \begin{verbatim}
 /* key is a private key of any HashSLH-DSA parameter set */
-hash_state md;
+slhdsa_prehash_state st;
 unsigned char ph[64], sig[49856];
 unsigned long phlen = sizeof(ph), siglen = sizeof(sig);
 
-slhdsa_prehash_init(&md, key.alg);
+slhdsa_prehash_init(&st, key.alg);
 while ((n = read_chunk(buf, sizeof(buf))) > 0) {
-   slhdsa_prehash_process(&md, key.alg, buf, n);
+   slhdsa_prehash_process(&st, buf, n);
 }
-slhdsa_prehash_done(&md, key.alg, ph, &phlen);
+slhdsa_prehash_done(&st, ph, &phlen);
 
 slhdsa_sign_hash(ph, phlen, sig, &siglen, NULL, 0,
                  &yarrow_prng, prng_idx, &key);

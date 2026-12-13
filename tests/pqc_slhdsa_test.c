@@ -688,7 +688,7 @@ static int s_slhdsa_prehash_test(void)
    static const char shake128_empty[] = "7f9c2ba4e88f827d616045507605853ed73b8093f6efbc88eb1a6eacfa66ef26";
    unsigned char msg[300], ph[64], expected[64];
    unsigned long n, i, chunk, phlen, explen;
-   hash_state md;
+   slhdsa_prehash_state st;
    int sha256_idx, sha512_idx;
 
    sha256_idx = find_hash("sha256");
@@ -716,37 +716,37 @@ static int s_slhdsa_prehash_test(void)
       }
 
       /* the message in pieces of different sizes, with empty ones in between */
-      DO(slhdsa_prehash_init(&md, algs[n].alg));
+      DO(slhdsa_prehash_init(&st, algs[n].alg));
       for (i = 0; i < sizeof(msg); i += chunk) {
          chunk = (i == 0) ? 1 : (sizeof(msg) - i < 77 ? sizeof(msg) - i : 77);
-         DO(slhdsa_prehash_process(&md, algs[n].alg, msg + i, chunk));
-         DO(slhdsa_prehash_process(&md, algs[n].alg, NULL, 0));
+         DO(slhdsa_prehash_process(&st, msg + i, chunk));
+         DO(slhdsa_prehash_process(&st, NULL, 0));
       }
-      phlen = sizeof(ph);
-      DO(slhdsa_prehash_done(&md, algs[n].alg, ph, &phlen));
-      COMPARE_TESTVECTOR(ph, phlen, expected, explen, "SLH-DSA prehash", algs[n].alg);
-
-      /* a buffer that is too small gets the size that is needed */
-      DO(slhdsa_prehash_init(&md, algs[n].alg));
+      /* retry with the required size on the same stream */
       phlen = explen - 1;
-      SHOULD_FAIL_WITH(slhdsa_prehash_done(&md, algs[n].alg, ph, &phlen), CRYPT_BUFFER_OVERFLOW);
+      SHOULD_FAIL_WITH(slhdsa_prehash_done(&st, ph, &phlen), CRYPT_BUFFER_OVERFLOW);
       ENSURE(phlen == explen);
+      DO(slhdsa_prehash_done(&st, ph, &phlen));
+      COMPARE_TESTVECTOR(ph, phlen, expected, explen, "SLH-DSA prehash", algs[n].alg);
+      SHOULD_FAIL_WITH(slhdsa_prehash_process(&st, msg, 1), CRYPT_INVALID_ARG);
+      SHOULD_FAIL_WITH(slhdsa_prehash_done(&st, ph, &phlen), CRYPT_INVALID_ARG);
    }
 
    /* an empty message needs no call in the middle */
-   DO(slhdsa_prehash_init(&md, LTC_SLHDSA_HASH_SHAKE_128F_WITH_SHAKE128));
+   DO(slhdsa_prehash_init(&st, LTC_SLHDSA_HASH_SHAKE_128F_WITH_SHAKE128));
    phlen = sizeof(ph);
-   DO(slhdsa_prehash_done(&md, LTC_SLHDSA_HASH_SHAKE_128F_WITH_SHAKE128, ph, &phlen));
+   DO(slhdsa_prehash_done(&st, ph, &phlen));
    explen = sizeof(expected);
    DO(s_decode_hex(shake128_empty, expected, &explen));
    COMPARE_TESTVECTOR(ph, phlen, expected, explen, "SLH-DSA prehash of an empty message", 0);
 
-   /* the pure parameter sets have no pre-hash */
-   SHOULD_FAIL_WITH(slhdsa_prehash_init(&md, LTC_SLHDSA_SHA2_128F), CRYPT_INVALID_ARG);
-   SHOULD_FAIL_WITH(slhdsa_prehash_process(&md, LTC_SLHDSA_SHA2_128F, msg, 1), CRYPT_INVALID_ARG);
+   /* reinitializing with a pure parameter set invalidates the previous stream */
+   DO(slhdsa_prehash_init(&st, LTC_SLHDSA_HASH_SHA2_128F_WITH_SHA256));
+   SHOULD_FAIL_WITH(slhdsa_prehash_init(&st, LTC_SLHDSA_SHA2_128F), CRYPT_INVALID_ARG);
+   SHOULD_FAIL_WITH(slhdsa_prehash_process(&st, msg, 1), CRYPT_INVALID_ARG);
    phlen = sizeof(ph);
-   SHOULD_FAIL_WITH(slhdsa_prehash_done(&md, LTC_SLHDSA_SHAKE_256S, ph, &phlen), CRYPT_INVALID_ARG);
-   SHOULD_FAIL_WITH(slhdsa_prehash_init(&md, 99), CRYPT_INVALID_ARG);
+   SHOULD_FAIL_WITH(slhdsa_prehash_done(&st, ph, &phlen), CRYPT_INVALID_ARG);
+   SHOULD_FAIL_WITH(slhdsa_prehash_init(&st, 99), CRYPT_INVALID_ARG);
 
    return CRYPT_OK;
 }

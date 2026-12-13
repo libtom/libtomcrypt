@@ -2216,53 +2216,54 @@ int slhdsa_verify_hash(const unsigned char *sig,  unsigned long  siglen,
    The three slhdsa_prehash functions compute PH(M) with the pre-hash that the HashSLH-DSA
    parameter set names, so the caller does not have to know which hash and which output length
    that is. The key is not needed, only its parameter set.
-   @param md       [out] The hash state to set up
+   @param st       [out] The pre-hash state to initialize
    @param alg      The parameter set, has to be one of the LTC_SLHDSA_HASH_ ids
    @return CRYPT_OK if successful, CRYPT_INVALID_ARG if alg is not a HashSLH-DSA parameter set
 */
-int slhdsa_prehash_init(hash_state *md, int alg)
+int slhdsa_prehash_init(slhdsa_prehash_state *st, int alg)
 {
-   int ph = s_slhdsa_hash_mode(alg);
+   int ph, err;
 
-   /* a pure parameter set has no pre-hash */
-   if (ph == 0) return CRYPT_INVALID_ARG;
-
-   return pqc_prehash_init(ph, md);
+   LTC_ARGCHK(st != NULL);
+   zeromem(st, sizeof(*st));
+   ph = s_slhdsa_hash_mode(alg);
+   if ((err = pqc_prehash_init(ph, &st->md)) == CRYPT_OK) st->ph = ph;
+   return err;
 }
 
 /**
    Add a piece of the message to the digest started by slhdsa_prehash_init().
-   @param md       The hash state
-   @param alg      The parameter set slhdsa_prehash_init() was called with
+   @param st       Active pre-hash state
    @param in       The piece of the message (can be NULL if inlen is 0)
    @param inlen    Length of the piece
-   @return CRYPT_OK if successful, CRYPT_INVALID_ARG if alg is not a HashSLH-DSA parameter set
+   @return CRYPT_OK if successful, CRYPT_INVALID_ARG if the state is inactive
 */
-int slhdsa_prehash_process(hash_state *md, int alg, const unsigned char *in, unsigned long inlen)
+int slhdsa_prehash_process(slhdsa_prehash_state *st, const unsigned char *in, unsigned long inlen)
 {
-   int ph = s_slhdsa_hash_mode(alg);
+   int err;
 
-   if (ph == 0) return CRYPT_INVALID_ARG;
-
-   return pqc_prehash_process(ph, md, in, inlen);
+   LTC_ARGCHK(st != NULL);
+   err = pqc_prehash_process(st->ph, &st->md, in, inlen);
+   if (err != CRYPT_OK) zeromem(st, sizeof(*st));
+   return err;
 }
 
 /**
    Finish the digest started by slhdsa_prehash_init().
-   @param md       The hash state
-   @param alg      The parameter set slhdsa_prehash_init() was called with
+   @param st       Active pre-hash state, consumed on success
    @param out      [out] The digest, pass it to slhdsa_sign_hash() or slhdsa_verify_hash()
    @param outlen   [in/out] Max size and resulting size of the digest (32 or 64)
-   @return CRYPT_OK if successful, CRYPT_INVALID_ARG if alg is not a HashSLH-DSA parameter set,
-           CRYPT_BUFFER_OVERFLOW if out is too small
+   @return CRYPT_OK if successful, CRYPT_INVALID_ARG if the state is inactive,
+           CRYPT_BUFFER_OVERFLOW if out is too small (the state remains active for retry)
 */
-int slhdsa_prehash_done(hash_state *md, int alg, unsigned char *out, unsigned long *outlen)
+int slhdsa_prehash_done(slhdsa_prehash_state *st, unsigned char *out, unsigned long *outlen)
 {
-   int ph = s_slhdsa_hash_mode(alg);
+   int err;
 
-   if (ph == 0) return CRYPT_INVALID_ARG;
-
-   return pqc_prehash_done(ph, md, out, outlen);
+   LTC_ARGCHK(st != NULL);
+   err = pqc_prehash_done(st->ph, &st->md, out, outlen);
+   if (err != CRYPT_BUFFER_OVERFLOW) zeromem(st, sizeof(*st));
+   return err;
 }
 
 /**
