@@ -112,7 +112,10 @@ int rsa_import(const unsigned char *in, unsigned long inlen, rsa_key *key)
    goto LBL_FREE;
 
 LBL_ERR:
-   mp_clear_multi(key->d,  key->e, key->N, key->dQ, key->dP, key->qP, key->p, key->q, NULL);
+   /* mp_cleanup_multi() NULLs each pointer after clearing it, so a subsequent
+      rsa_free() on the failed key is a no-op instead of a second free. */
+   mp_cleanup_multi(&key->q, &key->p, &key->qP, &key->dP, &key->dQ,
+                    &key->N, &key->d, &key->e, NULL);
 
 LBL_FREE:
    if (tmpbuf != NULL)

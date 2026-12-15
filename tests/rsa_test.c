@@ -180,10 +180,21 @@ extern const unsigned long _der_tests_cacert_root_cert_size;
 
 static int rsa_compat_test(void)
 {
-   rsa_key key, pubkey;
+   rsa_key key, pubkey, badkey;
    int stat, i;
    unsigned char buf[1024], key_parts[8][128];
    unsigned long len, key_lens[8];
+   static const unsigned char truncated_key[] = {
+      0x30, 0x82, 0x02, 0x0a, 0x02, 0x82
+   };
+
+   /* a failed rsa_import() must leave the key safe for rsa_free() */
+   memset(&badkey, 0, sizeof(badkey));
+   if (rsa_import(truncated_key, sizeof(truncated_key), &badkey) == CRYPT_OK) {
+      fprintf(stderr, "RSA truncated import unexpectedly succeeded\n");
+      return 1;
+   }
+   rsa_free(&badkey);
 
    /* try reading the key */
    DO(rsa_import(openssl_private_rsa, sizeof(openssl_private_rsa), &key));
