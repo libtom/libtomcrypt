@@ -61,7 +61,7 @@ LTC_EXPORT int   LTC_CALL XSTRCMP(const char *s1, const char *s2);
 #endif
 
 #if defined(__clang__) || defined(__GNUC_MINOR__)
-#define LTC_NORETURN __attribute__ ((noreturn))
+#define LTC_NORETURN __attribute__ ((__noreturn__))
 #elif defined(_MSC_VER)
 #define LTC_NORETURN __declspec(noreturn)
 #else
@@ -372,7 +372,7 @@ typedef unsigned long ltc_mp_digit;
 
 #if defined(__GNUC__)
    #define LTC_ALIGN_MSVC(n)
-   #define LTC_ALIGN(n) __attribute__((aligned(n)))
+   #define LTC_ALIGN(n) __attribute__((__aligned__(n)))
 #elif defined(_MSC_VER)
    #define LTC_ALIGN_MSVC(n) __declspec(align(n))
    #define LTC_ALIGN(n)
@@ -396,16 +396,16 @@ typedef unsigned long ltc_mp_digit;
  * before including `tomcrypt.h` to disable this functionality.
  */
 #if defined(__GNUC__) && __GNUC__ >= 4 && !defined(LTC_NO_NULL_TERMINATION_CHECK)
-#   define LTC_NULL_TERMINATED __attribute__((sentinel))
+#   define LTC_NULL_TERMINATED __attribute__((__sentinel__))
 #else
 #   define LTC_NULL_TERMINATED
 #endif
 
 #ifndef LTC_DEPRECATED
 #if defined(__GNUC__) && (__GNUC__ * 100 + __GNUC_MINOR__ >= 405)
-#  define LTC_DEPRECATED(s) __attribute__((deprecated("replaced by " #s)))
+#  define LTC_DEPRECATED(s) __attribute__((__deprecated__("replaced by " #s)))
 #elif defined(__GNUC__) && (__GNUC__ * 100 + __GNUC_MINOR__ >= 301)
-#  define LTC_DEPRECATED(s) __attribute__((deprecated))
+#  define LTC_DEPRECATED(s) __attribute__((__deprecated__))
 #elif defined(_MSC_VER) && _MSC_VER >= 1500
    /* supported since Visual Studio 2008 */
 #  define LTC_DEPRECATED(s) __declspec(deprecated("replaced by " #s))
@@ -435,14 +435,14 @@ typedef unsigned long ltc_mp_digit;
 #  define LTC_ATTRIBUTE(x)
 #endif
 
-#if __has_attribute(fallthrough)
-#  define LTC_FALLTHROUGH LTC_ATTRIBUTE((fallthrough))
+#if __has_attribute(__fallthrough__)
+#  define LTC_FALLTHROUGH LTC_ATTRIBUTE((__fallthrough__))
 #endif
 #ifndef LTC_FALLTHROUGH
 #  define LTC_FALLTHROUGH
 #endif
-#if __has_attribute(target)
-#  define LTC_TARGET(x) LTC_ATTRIBUTE((target(x)))
+#if __has_attribute(__target__)
+#  define LTC_TARGET(x) LTC_ATTRIBUTE((__target__(x)))
 #endif
 #ifndef LTC_TARGET
 #  define LTC_TARGET(x)
