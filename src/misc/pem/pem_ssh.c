@@ -116,6 +116,9 @@ cleanup:
    if (err == CRYPT_OK) {
       pka_key->id = LTC_PKA_EC;
       *inlen -= remaining;
+   } else {
+      /* the curve was already set up by s_ssh_find_init_ecc() */
+      ecc_free(&pka_key->u.ecc);
    }
 
    return err;
@@ -423,12 +426,14 @@ static int s_decode_key(const unsigned char *in, unsigned long *inlen, ltc_pka_k
       unsigned long commentlen = cur_len;
       char *c = XMALLOC(commentlen);
       if (c == NULL) {
-         return CRYPT_MEM;
+         err = CRYPT_MEM;
+         goto error;
       }
       if ((err = ssh_decode_sequence_multi(p, &cur_len,
                                            LTC_SSHDATA_STRING, c, &commentlen,
                                            LTC_SSHDATA_EOL,    LTC_NULL)) != CRYPT_OK) {
-         return err;
+         XFREE(c);
+         goto error;
       }
       if (commentlen == 0) {
          XFREE(c);
@@ -440,7 +445,18 @@ static int s_decode_key(const unsigned char *in, unsigned long *inlen, ltc_pka_k
    p += cur_len;
    remaining -= cur_len;
 
-   return remaining ? padding_depad(p, &remaining, LTC_PAD_SSH) : CRYPT_OK;
+   if (remaining && (err = padding_depad(p, &remaining, LTC_PAD_SSH)) != CRYPT_OK) {
+      goto error;
+   }
+   return CRYPT_OK;
+
+error:
+   pka_key_free(key);
+   if (comment && *comment) {
+      XFREE(*comment);
+      *comment = NULL;
+   }
+   return err;
 }
 
 static LTC_INLINE void skip_spaces(char **r, const char *end)
@@ -511,6 +527,11 @@ static int s_parse_line(char *line, unsigned long *len, ltc_pka_key *key, char *
       if ((err = base64_strict_decode(elements[ake_b64_encoded_key].p, elements[ake_b64_encoded_key].len, buf, &olen)) == CRYPT_OK) {
          err = s_decode_key(buf, &olen, key, comment, pf_public);
          if (err == CRYPT_OK && key->id != ssh_pkas[n].id) {
+            pka_key_free(key);
+            if (*comment) {
+               XFREE(*comment);
+               *comment = NULL;
+            }
             err = CRYPT_PK_INVALID_TYPE;
          }
       }
@@ -523,6 +544,7 @@ static int s_parse_line(char *line, unsigned long *len, ltc_pka_key *key, char *
          if (*comment == NULL && elements[ake_comment].p) {
             *comment = XMALLOC(elements[ake_comment].len + 1);
             if (*comment == NULL) {
+               pka_key_free(key);
                return CRYPT_MEM;
             }
             XMEMCPY(*comment, elements[ake_comment].p, elements[ake_comment].len);
@@ -750,7 +772,8 @@ static int s_decode_openssh(struct get_char *g, ltc_pka_key *k, const password_c
       privkey_len = l;
       privkey = XMALLOC(privkey_len);
       if (privkey == NULL) {
-         return CRYPT_MEM;
+         err = CRYPT_MEM;
+         goto cleanup;
       }
 
       if ((err = ssh_decode_sequence_multi(p, &w,
