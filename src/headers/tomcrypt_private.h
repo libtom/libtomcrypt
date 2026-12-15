@@ -28,11 +28,14 @@ LTC_STATIC_ASSERT(correct_ltc_uintptr_size, sizeof(ltc_uintptr) == sizeof(void*)
 
 #define LTC_OID_MAX_STRLEN 256
 
-#if defined(LTC_XSALSA20) && defined(LTC_POLY1305) && defined(LTC_CURVE25519) && defined(LTC_BLAKE2B)
+#if defined(LTC_XSALSA20) && defined(LTC_POLY1305)
 #define LTC_SECRETBOX_NONCELEN 24uL
 #define LTC_SECRETBOX_KEYLEN   32uL
-#define LTC_BOX_KEYLEN         32uL
 #define LTC_SECRETBOX_TAGLEN   16uL
+#endif
+
+#if defined(LTC_XSALSA20) && defined(LTC_POLY1305) && defined(LTC_CURVE25519) && defined(LTC_BLAKE2B)
+#define LTC_BOX_KEYLEN         32uL
 #define LTC_SEALBOX_PREAMBLE   32uL
 #define LTC_SEALBOX_OVERHEAD   (LTC_SEALBOX_PREAMBLE + LTC_SECRETBOX_TAGLEN)
 #endif
