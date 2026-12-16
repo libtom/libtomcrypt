@@ -2817,6 +2817,22 @@ static int s_ecc_issue764(void)
 #endif
 
 #if defined(LTC_DER)
+/* https://github.com/libtom/libtomcrypt/issues/812 */
+static int s_ecc_issue812(void)
+{
+   ecc_key key;
+   const unsigned char p8[45] = {
+           0x30, 0x2b, 0x02, 0x01, 0x00, 0x30, 0x13, 0x06,
+           0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01,
+           0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03,
+           0x01, 0x07, 0x04, 0x11, 0x17, 0x0f, 0x30, 0x30,
+           0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30,
+           0x2b, 0x30, 0x34, 0x30, 0x30
+       };
+   SHOULD_FAIL(ecc_import_pkcs8(p8, sizeof(p8), NULL, &key));
+   return CRYPT_OK;
+}
+
 /* RFC 5915: privateKey is an octet string as long as the order of the curve, also when the scalar itself is shorter */
 static int s_ecc_export_privkey_len(void)
 {
@@ -2900,6 +2916,7 @@ int ecc_test(void)
    DO(s_ecc_new_api());
    DO(s_ecc_import_export());
 #if defined(LTC_DER)
+   DO(s_ecc_issue812());
    DO(s_ecc_export_privkey_len());
 #endif
    DO(s_ecc_test_mp());
