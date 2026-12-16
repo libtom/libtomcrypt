@@ -114,7 +114,7 @@ int der_decode_generalizedtime(const unsigned char *in, unsigned long *inlen,
        return CRYPT_INVALID_PACKET;
     }
     if (buf[x] == 'Z') {
-       return CRYPT_OK;
+       return (x + 1 == declen) ? CRYPT_OK : CRYPT_INVALID_PACKET;
     }
     if (buf[x] == '.') {
        x++;
@@ -132,13 +132,13 @@ int der_decode_generalizedtime(const unsigned char *in, unsigned long *inlen,
        return CRYPT_INVALID_PACKET;
     }
     if (buf[x] == 'Z') {
-       return CRYPT_OK;
+       return (x + 1 == declen) ? CRYPT_OK : CRYPT_INVALID_PACKET;
     }
     if (buf[x] == '+' || buf[x] == '-') {
        out->off_dir = (buf[x++] == '+') ? 0 : 1;
        DECODE_V(out->off_hh, 24);
        DECODE_V(out->off_mm, 60);
-       return CRYPT_OK;
+       return (x == declen) ? CRYPT_OK : CRYPT_INVALID_PACKET;
     }
     return CRYPT_INVALID_PACKET;
 }
