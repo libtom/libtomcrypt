@@ -48,8 +48,7 @@ int pkcs8_decode_flexi(const unsigned char  *in,  unsigned long inlen,
           LTC_ASN1_IS_TYPE(l->child->next, LTC_ASN1_OCTET_STRING)) {
          ltc_asn1_list *lalgoid = l->child->child;
 
-         if ((pw_ctx == NULL) || (pw_ctx->callback == NULL)) {
-            err = CRYPT_PW_CTX_MISSING;
+         if ((err = password_read(&pbes.pw, pw_ctx)) != CRYPT_OK) {
             goto LBL_DONE;
          }
 
@@ -60,11 +59,6 @@ int pkcs8_decode_flexi(const unsigned char  *in,  unsigned long inlen,
          } else {
             /* unsupported encryption */
             err = CRYPT_INVALID_PACKET;
-            goto LBL_DONE;
-         }
-
-         if (pw_ctx->callback(&pbes.pw.pw, &pbes.pw.l, pw_ctx->userdata)) {
-            err = CRYPT_ERROR;
             goto LBL_DONE;
          }
 

@@ -84,7 +84,6 @@ int padding_pad(unsigned char *data, unsigned long length, unsigned long* padded
    int err;
    unsigned char diff, pad;
 
-   LTC_ARGCHK(data          != NULL);
    LTC_ARGCHK(padded_length != NULL);
 
    l = length;
@@ -106,6 +105,8 @@ int padding_pad(unsigned char *data, unsigned long length, unsigned long* padded
 #endif
       return CRYPT_BUFFER_OVERFLOW;
    }
+
+   LTC_ARGCHK(data          != NULL);
 
    if (l - length > 255) return CRYPT_INVALID_ARG;
    diff = (unsigned char)(l - length);
