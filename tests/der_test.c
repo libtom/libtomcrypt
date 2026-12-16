@@ -1799,6 +1799,43 @@ tmp_time.off_hh);
       return 1;
    }
 
+   /* UTCTime / GeneralizedTime must consume the whole content:
+      trailing bytes after the terminal Z or offset are rejected */
+   {
+      static const unsigned char utc_trail_z[]    = { 0x17, 0x0D, '0','0','0','0','0','0','0','0','0','0','Z','a','b' };
+      static const unsigned char utc_trail_off[]  = { 0x17, 0x11, '0','0','0','0','0','0','0','0','0','0','+','0','4','0','0','z','z' };
+      static const unsigned char utc_ok_nosec[]   = { 0x17, 0x0B, '0','0','0','0','0','0','0','0','0','0','Z' };
+      static const unsigned char gt_trail_z[]     = { 0x18, 0x11, '2','0','2','6','0','1','0','1','0','0','0','0','0','0','Z','Z','Z' };
+      static const unsigned char gt_trail_off[]   = { 0x18, 0x14, '2','0','2','6','0','1','0','1','0','0','0','0','0','0','+','0','4','0','0','z' };
+      static const unsigned char gt_ok[]          = { 0x18, 0x0F, '2','0','2','6','0','1','0','1','0','0','0','0','0','0','Z' };
+      ltc_generalizedtime tmp_gtime;
+
+      y = sizeof(utc_trail_z);
+      if (der_decode_utctime(utc_trail_z, &y, &tmp_time) == CRYPT_OK) {
+         fprintf(stderr, "UTCTIME with trailing bytes after Z was accepted\n");
+         return 1;
+      }
+      y = sizeof(utc_trail_off);
+      if (der_decode_utctime(utc_trail_off, &y, &tmp_time) == CRYPT_OK) {
+         fprintf(stderr, "UTCTIME with trailing bytes after offset was accepted\n");
+         return 1;
+      }
+      y = sizeof(utc_ok_nosec);
+      DO(der_decode_utctime(utc_ok_nosec, &y, &tmp_time));
+      y = sizeof(gt_trail_z);
+      if (der_decode_generalizedtime(gt_trail_z, &y, &tmp_gtime) == CRYPT_OK) {
+         fprintf(stderr, "GeneralizedTime with trailing bytes after Z was accepted\n");
+         return 1;
+      }
+      y = sizeof(gt_trail_off);
+      if (der_decode_generalizedtime(gt_trail_off, &y, &tmp_gtime) == CRYPT_OK) {
+         fprintf(stderr, "GeneralizedTime with trailing bytes after offset was accepted\n");
+         return 1;
+      }
+      y = sizeof(gt_ok);
+      DO(der_decode_generalizedtime(gt_ok, &y, &tmp_gtime));
+   }
+
    /* UTF 8 */
      /* encode it */
      x = sizeof(utf8_buf);
