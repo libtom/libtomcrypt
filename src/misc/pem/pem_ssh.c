@@ -176,7 +176,7 @@ cleanup:
 }
 #endif
 
-#ifdef LTC_MRSA
+#ifdef LTC_MDSA
 static int s_ssh_decode_dsa(const unsigned char *in, unsigned long *inlen, ltc_pka_key *key, enum pem_flags type)
 {
    int err, stat;
