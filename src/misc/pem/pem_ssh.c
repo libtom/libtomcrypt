@@ -104,6 +104,11 @@ static int s_ssh_decode_ecdsa(const unsigned char *in, unsigned long *inlen, ltc
       goto cleanup;
    }
 
+   if (keylen == 0) {
+      err = CRYPT_PK_INVALID_SIZE;
+      goto cleanup;
+   }
+
    remaining -= cur_len;
    cur_len = remaining;
 
@@ -145,6 +150,10 @@ static int s_ssh_decode_ed25519(const unsigned char *in, unsigned long *inlen, l
    }
 
    if (type == pf_public) {
+      if (pubkeylen != 32uL) {
+         err = CRYPT_PK_INVALID_SIZE;
+         goto cleanup;
+      }
       if ((err = ed25519_import_raw(pubkey, pubkeylen, PK_PUBLIC, &key->u.ed25519)) != CRYPT_OK) {
          goto cleanup;
       }
@@ -159,6 +168,10 @@ static int s_ssh_decode_ed25519(const unsigned char *in, unsigned long *inlen, l
    if ((err = ssh_decode_sequence_multi(p, &cur_len,
                                         LTC_SSHDATA_STRING, privkey, &privkeylen,
                                         LTC_SSHDATA_EOL,    LTC_NULL)) != CRYPT_OK) {
+      goto cleanup;
+   }
+   if (privkeylen != 32uL && privkeylen != 64uL) {
+      err = CRYPT_PK_INVALID_SIZE;
       goto cleanup;
    }
    if ((err = ed25519_import_raw(privkey, privkeylen, PK_PRIVATE, &key->u.ed25519)) != CRYPT_OK) {
