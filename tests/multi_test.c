@@ -143,7 +143,7 @@ int multi_test(void)
    }
 #endif
 
-#ifdef LTC_F9
+#ifdef LTC_F9_MODE
    len = sizeof(buf[0]);
    f9_memory(find_cipher("aes"), key, 16, (unsigned char*)"hello", 5, buf[0], &len);
    len2 = sizeof(buf[0]);
