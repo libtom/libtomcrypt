@@ -302,9 +302,6 @@ const char *crypt_build_settings =
 #if defined(LTC_EAX_MODE)
     "   EAX\n"
 #endif
-#if defined(LTC_OCB_MODE)
-    "   OCB\n"
-#endif
 #if defined(LTC_OCB3_MODE)
     "   OCB3\n"
 #endif
