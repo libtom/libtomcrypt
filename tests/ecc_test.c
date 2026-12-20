@@ -48,7 +48,7 @@ static unsigned int sizes[] = {
 #ifdef LTC_ECC_SECP384R1
 48,
 #endif
-#ifdef LTC_ECC_SECP512R1
+#ifdef LTC_ECC_SECP521R1
 66
 #endif
 };

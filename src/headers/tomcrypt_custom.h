@@ -848,7 +848,7 @@
 #define LTC_ECC_SECP384R1
 #undef LTC_ECC384
 #endif
-#if !defined(LTC_ECC_SECP512R1) && defined(LTC_ECC521)
+#if !defined(LTC_ECC_SECP521R1) && defined(LTC_ECC521)
 #define LTC_ECC_SECP521R1
 #undef LTC_ECC521
 #endif
