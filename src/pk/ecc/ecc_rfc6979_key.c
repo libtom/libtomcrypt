@@ -93,7 +93,7 @@ int ecc_rfc6979_key(const ecc_key *priv, const unsigned char *in, unsigned long 
    /* RFC6979 3.2c, set K */
    XMEMSET(k, 0x00, hashsize);
 
-   if ((err = ltc_mp_to_unsigned_bin(priv->k, privkey) != CRYPT_OK))                                     { goto error; }
+   if ((err = ltc_mp_to_unsigned_bin(priv->k, privkey)) != CRYPT_OK)                                     { goto error; }
    /* RFC6979 3.2d, set K to HMAC_K(V::0x00::priv::in) */
    sep[0] = 0;
    klen = sizeof(k);
@@ -151,7 +151,7 @@ int ecc_rfc6979_key(const ecc_key *priv, const unsigned char *in, unsigned long 
          candidate_len = ltc_mp_unsigned_bin_size(r);
       }
 
-      if ((err = ecc_set_key(buffer, candidate_len, PK_PRIVATE, key))!= CRYPT_OK)                        { goto error; }
+      if ((err = ecc_set_key(buffer, candidate_len, PK_PRIVATE, key))!= CRYPT_OK)                        { goto cleanup; }
 
       /* check that k is in range [1,q-1] */
       if (ltc_mp_cmp_d(key->k, 0) == LTC_MP_GT && ltc_mp_cmp(key->k, key->dp.order) == LTC_MP_LT) {
