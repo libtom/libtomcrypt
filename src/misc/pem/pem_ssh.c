@@ -108,11 +108,15 @@ static int s_ssh_decode_ecdsa(const unsigned char *in, unsigned long *inlen, ltc
    cur_len = remaining;
 
    err = ecc_set_key(key, keylen, type == pf_public ? PK_PUBLIC : PK_PRIVATE, &pka_key->u.ecc);
+   if (err != CRYPT_OK) {
+      goto cleanup_no_ecc_free;
+   }
 
 cleanup:
    zeromem(groupname, sizeof(groupname));
    zeromem(buf0, sizeof(buf0));
    zeromem(buf1, sizeof(buf1));
+
    if (err == CRYPT_OK) {
       pka_key->id = LTC_PKA_EC;
       *inlen -= remaining;
@@ -121,6 +125,12 @@ cleanup:
       ecc_free(&pka_key->u.ecc);
    }
 
+   return err;
+
+cleanup_no_ecc_free:
+   zeromem(groupname, sizeof(groupname));
+   zeromem(buf0, sizeof(buf0));
+   zeromem(buf1, sizeof(buf1));
    return err;
 }
 #endif
