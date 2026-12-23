@@ -112,10 +112,8 @@ int ecc_import_pkcs8_asn1(ltc_asn1_list *alg_id, ltc_asn1_list *priv_key, ecc_ke
             err = CRYPT_INVALID_PACKET;
             goto LBL_ECCFREE;
          }
-         if ((err = ecc_set_key(lk->data, lk->size, PK_PRIVATE, key)) != CRYPT_OK) {
-            goto LBL_ECCFREE;
-         }
-         goto LBL_DONE; /* success */
+         err = ecc_set_key(lk->data, lk->size, PK_PRIVATE, key);
+         goto LBL_DONE;
       }
    }
    err = CRYPT_INVALID_PACKET;
