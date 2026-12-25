@@ -125,11 +125,12 @@ static int s_base64_decode_internal(const char *in,  unsigned long inlen,
        }
    }
 
+#if defined(LTC_BASE64)
+   /* strict: '=' is only allowed to pad an incomplete last group to 4 chars */
+   if ((g != ((y == 0) ? 0 : 4 - y)) && (mode == strict) && (map == map_base64)) return CRYPT_INVALID_PACKET;
+#endif /* LTC_BASE64 */
    if (y != 0) {
       if (y == 1) return CRYPT_INVALID_PACKET;
-#if defined(LTC_BASE64)
-      if (((y + g) != 4) && (mode == strict) && (map == map_base64)) return CRYPT_INVALID_PACKET;
-#endif /* LTC_BASE64 */
       t = t << (6 * (4 - y));
       if (z + y - 1 > *outlen) return CRYPT_BUFFER_OVERFLOW;
       if (y >= 2) out[z++] = (unsigned char) ((t >> 16) & 255);
