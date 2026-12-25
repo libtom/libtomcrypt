@@ -156,6 +156,12 @@ int base64_test(void)
    COMPARE_TESTVECTOR(tmp, l2, in, l2, "relaxed base64 decoding (TAB)", 0);
    DO(base64_strict_decode(out, l1, tmp, &l2) == CRYPT_INVALID_PACKET ? CRYPT_OK : CRYPT_INVALID_PACKET);
 
+   /* no padding allowed after a complete group in strict mode */
+   l2 = sizeof(tmp);
+   SHOULD_FAIL_WITH(base64_strict_decode("Zm9v=", 5, tmp, &l2), CRYPT_INVALID_PACKET);
+   l2 = sizeof(tmp);
+   SHOULD_FAIL_WITH(base64_strict_decode("Zm9v====", 8, tmp, &l2), CRYPT_INVALID_PACKET);
+
    memset(in, 'A', sizeof(in));
    l1 = strlen(As_lf);
    SHOULD_FAIL(base64_encode_pem(in, 51, out, &l1, 0));
